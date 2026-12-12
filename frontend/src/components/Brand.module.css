@@ -1,0 +1,36 @@
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--color-primary);
+}
+
+.brandDark {
+  color: #ffffff;
+}
+
+.logo {
+  width: 83px;
+  height: 86px;
+  object-fit: contain;
+  flex-shrink: 0;
+  display: block;
+}
+
+.compact .logo {
+  width: 44px;
+  height: 46px;
+}
+
+.name {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  line-height: 1;
+}
+
+.compact .name {
+  font-size: 21px;
+  letter-spacing: -0.8px;
+}

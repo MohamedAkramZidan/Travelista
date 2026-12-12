@@ -1,0 +1,42 @@
+.social {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
+}
+
+.socialBtn {
+  height: 48px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--color-text-ink);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.socialBtn:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+  background-color: var(--color-surface-subtle);
+}
+
+.socialBtn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 760px) {
+  .social {
+    grid-template-columns: 1fr;
+  }
+}

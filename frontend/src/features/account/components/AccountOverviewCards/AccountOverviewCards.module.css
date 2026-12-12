@@ -1,0 +1,211 @@
+.panel {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: 22px;
+  box-shadow: var(--shadow-card);
+  margin-bottom: 16px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.profileHead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background-color: var(--color-pale-blue);
+  color: var(--color-secondary);
+  font-size: 19px;
+  font-weight: 800;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1px #d9e7f5;
+  flex-shrink: 0;
+}
+
+.profileName {
+  font-size: 19px;
+  color: var(--color-primary);
+}
+
+.sub {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  margin-top: 5px;
+  line-height: 1.6;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-success-bg);
+  color: var(--color-success);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.tagBlue {
+  background-color: var(--color-pale-blue);
+  color: var(--color-secondary);
+}
+
+.tagOrange {
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.btn {
+  border: 0;
+  padding: 11px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.btnLight {
+  background-color: var(--color-pale-blue);
+  color: var(--color-secondary);
+}
+
+.btnOutline {
+  background-color: var(--color-surface);
+  border: 1px solid #dce6f1;
+  color: var(--color-text-body);
+}
+
+.divider {
+  height: 1px;
+  background-color: #edf1f7;
+  margin: 18px 0;
+}
+
+.progressTitle {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--color-primary);
+}
+
+.progressPercent {
+  font-size: 16px;
+  color: var(--color-secondary);
+}
+
+.progressBar {
+  height: 8px;
+  background-color: #edf2f8;
+  border-radius: 99px;
+  margin-top: 12px;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: linear-gradient(90deg, #1684d8, #56b3ee);
+  border-radius: 99px;
+  transition: width 0.25s ease;
+}
+
+.mutedSmall {
+  font-size: 9px;
+  color: var(--color-text-secondary);
+}
+
+.twoCol {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+.panelHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+
+.panelHead h2 {
+  font-size: 15px;
+  letter-spacing: -0.3px;
+  color: var(--color-primary);
+}
+
+.infoName {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--color-primary);
+}
+
+.detailLabel {
+  font-size: 10px;
+  color: var(--color-text-secondary);
+}
+
+.detailValue {
+  font-size: 10px;
+  color: var(--color-primary);
+}
+
+.docRow {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.docIcon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background-color: var(--color-pale-blue);
+  color: var(--color-secondary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.securityGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.securityCard {
+  background-color: var(--color-surface-subtle);
+  border-radius: 11px;
+  padding: 13px;
+}
+
+.securityCardTitle {
+  font-size: 10px;
+  font-weight: 800;
+  margin-top: 9px;
+  color: var(--color-primary);
+}
+
+@media (max-width: 760px) {
+  .twoCol,
+  .securityGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .row {
+    flex-wrap: wrap;
+  }
+}

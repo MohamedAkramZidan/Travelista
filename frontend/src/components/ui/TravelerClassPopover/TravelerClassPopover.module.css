@@ -1,0 +1,141 @@
+.popover {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 10px);
+  right: 130px;
+  width: min(340px, calc(100vw - 40px));
+  background-color: var(--color-surface);
+  border: 1px solid #e3eaf3;
+  border-radius: var(--radius-xl);
+  box-shadow: 0 22px 55px rgba(7, 27, 73, 0.15);
+  padding: 18px;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.head strong {
+  font-size: 13px;
+  color: var(--color-primary);
+}
+
+.head span {
+  font-size: 9px;
+  color: var(--color-text-muted);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 0;
+  border-bottom: 1px solid #edf1f7;
+}
+
+.info strong {
+  display: block;
+  font-size: 11px;
+  color: var(--color-primary);
+}
+
+.info small {
+  display: block;
+  font-size: 9px;
+  color: var(--color-text-muted);
+  margin-top: 3px;
+}
+
+.counter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.counter button {
+  width: 27px;
+  height: 27px;
+  border: 1px solid var(--color-secondary);
+  border-radius: 7px;
+  background-color: var(--color-surface);
+  color: var(--color-secondary);
+  font-size: 16px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
+
+.counter button:disabled {
+  border-color: var(--color-border-input);
+  color: #c5cfdb;
+  cursor: not-allowed;
+}
+
+.counter strong {
+  font-size: 11px;
+  min-width: 12px;
+  text-align: center;
+  color: var(--color-primary);
+}
+
+.cabinTitle {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--color-primary);
+  margin: 15px 0 9px;
+}
+
+.cabinOptions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.cabinOption {
+  border: 1px solid var(--color-border-input);
+  border-radius: 8px;
+  padding: 9px 7px;
+  text-align: center;
+  background-color: var(--color-surface);
+  color: var(--color-text-body);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.cabinActive {
+  border-color: var(--color-secondary);
+  background-color: var(--color-pale-blue);
+  color: #0877c7;
+}
+
+.bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 15px;
+}
+
+.note {
+  font-size: 9px;
+  color: var(--color-text-muted);
+}
+
+.doneBtn {
+  border: 0;
+  background-color: var(--color-accent);
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 9px 17px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+@media (max-width: 960px) {
+  .popover {
+    left: 0;
+    right: auto;
+  }
+}

@@ -1,0 +1,73 @@
+.progress {
+  display: flex;
+  align-items: center;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  padding: 15px 20px;
+  margin-bottom: 26px;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  font-size: 10px;
+  color: var(--color-text-subtle);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.num {
+  width: 25px;
+  height: 25px;
+  border: 1px solid #dce5ef;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+.active {
+  color: var(--color-secondary);
+}
+
+.active .num {
+  background-color: var(--color-secondary);
+  color: #ffffff;
+  border-color: var(--color-secondary);
+}
+
+.done {
+  color: var(--color-success);
+}
+
+.done .num {
+  background-color: var(--color-secondary);
+  color: #ffffff;
+  border-color: var(--color-secondary);
+}
+
+.connector {
+  height: 1px;
+  background-color: #e4eaf2;
+  flex: 0.35;
+  margin: 0 12px;
+}
+
+@media (max-width: 900px) {
+  .progress {
+    overflow-x: auto;
+  }
+
+  .step {
+    min-width: 120px;
+  }
+
+  .connector {
+    min-width: 14px;
+  }
+}

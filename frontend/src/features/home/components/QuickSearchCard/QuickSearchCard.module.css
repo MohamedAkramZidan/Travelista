@@ -1,0 +1,268 @@
+.section {
+  position: relative;
+  z-index: 4;
+  width: min(var(--container-main), calc(100% - 40px));
+  margin: -58px auto 0;
+}
+
+.sectionOpen {
+  z-index: 20;
+}
+
+.card {
+  position: relative;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-floating);
+  padding: 18px 22px 15px;
+}
+
+.tabs {
+  min-height: 37px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid #edf1f7;
+  padding-bottom: 13px;
+}
+
+.tab {
+  height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tab:hover {
+  color: var(--color-primary);
+}
+
+.tabActive {
+  background-color: var(--color-pale-blue);
+  color: var(--color-secondary);
+}
+
+.hint {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 600;
+  color: #8a96aa;
+}
+
+.fieldsFlights {
+  display: grid;
+  grid-template-columns: 1.08fr 32px 1.08fr 1.7fr 1.15fr 118px;
+  gap: 9px;
+  align-items: center;
+  padding-top: 15px;
+}
+
+.fieldsStays {
+  display: grid;
+  grid-template-columns: 1.5fr 1.65fr 1.2fr 118px;
+  gap: 9px;
+  align-items: center;
+  padding-top: 15px;
+}
+
+.field {
+  height: 65px;
+  border: 1px solid #e7edf5;
+  border-radius: var(--radius-lg);
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  background-color: var(--color-surface);
+  text-align: left;
+  transition: border-color 0.15s ease;
+}
+
+.fieldButton {
+  cursor: pointer;
+}
+
+.field:focus-within,
+.fieldButton:focus {
+  border-color: var(--color-secondary);
+  outline: none;
+}
+
+.field strong {
+  font-size: 12px;
+  color: var(--color-text-ink);
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dateValues {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dateValues span {
+  color: var(--color-text-subtle);
+  font-size: 12px;
+}
+
+.fieldLabel {
+  font-size: 9px;
+  letter-spacing: 1px;
+  font-weight: 800;
+  color: var(--color-text-muted);
+  margin-bottom: 4px;
+}
+
+.fieldControl {
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--color-text-ink);
+  width: 100%;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.inlineControls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inlineSelect {
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--color-text-ink);
+  cursor: pointer;
+}
+
+.inlineCabin {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.fieldSub {
+  font-size: 9px;
+  color: var(--color-text-subtle);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.swapBtn {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background-color: var(--color-ground);
+  color: var(--color-secondary);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.swapBtn:hover {
+  background-color: var(--color-pale-blue);
+  transform: rotate(180deg);
+}
+
+.searchBtn {
+  height: 52px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-accent);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: var(--shadow-orange);
+  transition: filter 0.15s ease;
+}
+
+.searchBtn:hover {
+  filter: brightness(0.97);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 2px 0;
+  font-size: 10px;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.footNote {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.footDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--color-secondary);
+}
+
+.advancedLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-secondary);
+  text-decoration: none;
+  font-weight: 800;
+}
+
+.advancedLink:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 1060px) {
+  .fieldsFlights,
+  .fieldsStays {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .swapBtn {
+    display: none;
+  }
+
+  .searchBtn {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .fieldsFlights,
+  .fieldsStays {
+    grid-template-columns: 1fr;
+  }
+
+  .hint {
+    display: none;
+  }
+}

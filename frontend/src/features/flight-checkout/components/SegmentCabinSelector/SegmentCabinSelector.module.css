@@ -1,0 +1,98 @@
+.panel {
+  background-color: var(--color-surface);
+  border: 1px solid #e5ebf3;
+  border-radius: var(--radius-xl);
+  padding: 22px;
+  margin-bottom: 15px;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.head h2 {
+  font-size: 15px;
+  color: var(--color-primary);
+}
+
+.muted {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+  margin-top: 5px;
+}
+
+.aircraft {
+  font-size: 9px;
+  color: var(--color-text-secondary);
+  background-color: var(--color-ground);
+  padding: 8px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.segmentTabs,
+.classTabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 17px;
+}
+
+.tabBtn {
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  padding: 10px 13px;
+  background-color: var(--color-surface);
+  color: var(--color-text-body);
+  font-size: 10px;
+  font-weight: 700;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.classTabBtn {
+  min-width: 112px;
+}
+
+.tabBtn small {
+  display: block;
+  font-size: 9px;
+  color: var(--color-text-muted);
+  font-weight: 500;
+  margin-top: 3px;
+}
+
+.activeTab {
+  border-color: var(--color-secondary);
+  background-color: #f1f8fe;
+  color: var(--color-secondary);
+}
+
+.activeTab small {
+  color: var(--color-secondary);
+}
+
+.cabinSection {
+  border-top: 1px solid var(--color-border);
+  margin-top: 20px;
+  padding-top: 19px;
+}
+
+.cabinSection h2 {
+  font-size: 15px;
+  color: var(--color-primary);
+}
+
+@media (max-width: 560px) {
+  .panel {
+    padding: 16px;
+  }
+
+  .head {
+    flex-direction: column;
+  }
+}

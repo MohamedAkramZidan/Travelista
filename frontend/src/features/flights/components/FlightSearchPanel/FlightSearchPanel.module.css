@@ -1,0 +1,219 @@
+.panel {
+  position: relative;
+  z-index: 5;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  box-shadow: 0 12px 36px rgba(7, 27, 73, 0.05);
+  padding: 16px 18px 17px;
+}
+
+.panelOpen {
+  z-index: 20;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-bottom: 1px solid #edf1f7;
+  padding-bottom: 13px;
+}
+
+.tripTab {
+  border: 0;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--color-text-secondary);
+  padding: 8px 13px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+
+.tripTab:hover {
+  color: var(--color-primary);
+}
+
+.tripTabActive {
+  background-color: var(--color-pale-blue);
+  color: var(--color-secondary);
+}
+
+.direct {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--color-text-body);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.direct input {
+  accent-color: var(--color-secondary);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: 1.08fr 32px 1.08fr 1.7fr 1.15fr 120px;
+  gap: 9px;
+  align-items: center;
+  padding-top: 14px;
+}
+
+.field {
+  height: 62px;
+  border: 1px solid #e7edf5;
+  border-radius: 11px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  background-color: var(--color-surface);
+  text-align: left;
+}
+
+.fieldButton {
+  cursor: pointer;
+}
+
+.field:focus-within,
+.fieldButton:focus {
+  border-color: var(--color-secondary);
+  outline: none;
+}
+
+.fieldLabel {
+  font-size: 9px;
+  letter-spacing: 1px;
+  font-weight: 800;
+  color: var(--color-text-muted);
+  margin-bottom: 4px;
+}
+
+.selectControl {
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 12px;
+  color: var(--color-text-ink);
+  font-weight: 800;
+  width: 100%;
+  cursor: pointer;
+}
+
+.field strong {
+  font-size: 12px;
+  color: var(--color-text-ink);
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.field small {
+  font-size: 9px;
+  color: var(--color-text-subtle);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dateValues {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dateValues span {
+  color: var(--color-text-subtle);
+  font-size: 12px;
+}
+
+.swapBtn {
+  width: 29px;
+  height: 29px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background-color: var(--color-ground);
+  color: var(--color-secondary);
+}
+
+.swapBtn:hover {
+  background-color: var(--color-pale-blue);
+}
+
+.searchBtn {
+  height: 50px;
+  border: 0;
+  border-radius: 11px;
+  background-color: var(--color-accent);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: var(--shadow-orange);
+}
+
+.searchBtn:hover {
+  filter: brightness(0.97);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 19px;
+  padding: 12px 2px 0;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.footItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.footCheck {
+  color: var(--color-secondary);
+}
+
+@media (max-width: 960px) {
+  .fields {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .swapBtn {
+    display: none;
+  }
+
+  .searchBtn {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .tabs {
+    flex-wrap: wrap;
+  }
+
+  .direct {
+    margin-left: 0;
+    width: 100%;
+    margin-top: 6px;
+  }
+
+  .fields {
+    grid-template-columns: 1fr;
+  }
+}

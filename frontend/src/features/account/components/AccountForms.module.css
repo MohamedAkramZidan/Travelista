@@ -1,0 +1,160 @@
+.panel {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: 22px;
+  box-shadow: var(--shadow-card);
+  margin-bottom: 16px;
+}
+
+.panel h2 {
+  font-size: 15px;
+  letter-spacing: -0.3px;
+  color: var(--color-primary);
+}
+
+.sub {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  margin-top: 5px;
+  line-height: 1.6;
+}
+
+.fieldGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px 16px;
+  margin-top: 18px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.field label {
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--color-text-body);
+}
+
+.field input,
+.field select {
+  height: 43px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-sm);
+  padding: 0 12px;
+  background-color: var(--color-surface);
+  color: var(--color-text-ink);
+  font-size: 11px;
+  outline: none;
+}
+
+.field input:focus,
+.field select:focus {
+  border-color: var(--color-secondary);
+  box-shadow: 0 0 0 3px rgba(22, 132, 216, 0.08);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.saveBtn {
+  border: 0;
+  padding: 11px 18px;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-weight: 800;
+  background-color: var(--color-secondary);
+  color: #ffffff;
+  box-shadow: var(--shadow-blue);
+}
+
+.outlineBtn {
+  border: 1px solid #dce6f1;
+  background-color: var(--color-surface);
+  color: var(--color-text-body);
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.savedBanner {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-success-bg);
+  color: var(--color-success);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.docCard {
+  border: 1px solid #e1e8f1;
+  border-radius: var(--radius-lg);
+  padding: 15px;
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.docCard strong {
+  font-size: 12px;
+  color: var(--color-primary);
+}
+
+.docCard p {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  margin-top: 4px;
+}
+
+.pill {
+  display: inline-flex;
+  padding: 5px 9px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-pale-blue);
+  color: var(--color-secondary);
+  font-size: 8px;
+  font-weight: 800;
+  margin-left: 8px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #edf1f7;
+}
+
+.row:first-of-type {
+  border-top: 0;
+}
+
+.row strong {
+  font-size: 11px;
+  color: var(--color-primary);
+}
+
+.row p {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  margin-top: 3px;
+}
+
+@media (max-width: 760px) {
+  .fieldGrid {
+    grid-template-columns: 1fr;
+  }
+}

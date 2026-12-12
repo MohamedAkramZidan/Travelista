@@ -1,0 +1,54 @@
+.mobileBrand {
+  display: none;
+}
+
+.formTop {
+  display: flex;
+  justify-content: flex-end;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  margin-bottom: 42px;
+}
+
+.formTop a {
+  color: var(--color-secondary);
+  font-weight: 800;
+  text-decoration: none;
+  margin-left: 5px;
+}
+
+.formTop a:hover {
+  text-decoration: underline;
+}
+
+.heading {
+  font-size: 32px;
+  letter-spacing: -1.2px;
+  font-weight: 800;
+  color: var(--color-text-primary);
+}
+
+.sub {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin-top: 9px;
+  line-height: 1.7;
+}
+
+.socialWrap {
+  margin-top: 26px;
+}
+
+@media (max-width: 760px) {
+  .mobileBrand {
+    display: block;
+  }
+
+  .formTop {
+    margin: 26px 0 34px;
+  }
+
+  .heading {
+    font-size: 29px;
+  }
+}

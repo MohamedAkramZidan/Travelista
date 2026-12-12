@@ -1,0 +1,56 @@
+:root {
+  /* Brand & Accent */
+  --color-primary: #071b49;
+  --color-secondary: #1684d8;
+  --color-accent: #ff8a1f;
+
+  /* Text Hierarchy */
+  --color-text-primary: #071b49;
+  --color-text-ink: #102044;
+  --color-text-label: #334765;
+  --color-text-body: #53627d;
+  --color-text-secondary: #71809a;
+  --color-text-muted: #8793a8;
+  --color-text-subtle: #9aa5b5;
+
+  /* Surfaces & Borders */
+  --color-background: #ffffff;
+  --color-ground: #f4f7fb;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f7f9fc;
+  --color-pale-blue: #e8f3fd;
+  --color-border: #e8edf5;
+  --color-border-input: #dfe7f0;
+  --color-border-divider: #e9eef4;
+  --color-border-strong: #c5d5eb;
+
+  /* Status */
+  --color-success: #168a57;
+  --color-success-bg: #e4f3eb;
+  --color-warning: #bb6b17;
+  --color-warning-bg: #fff2e6;
+  --color-warning-border: #ffdfbd;
+  --color-error: #d93025;
+  --color-error-bg: #fef2f2;
+
+  /* Typography */
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+
+  /* Radii */
+  --radius-sm: 9px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 22px;
+  --radius-pill: 999px;
+
+  /* Shadows */
+  --shadow-card: 0 4px 18px rgba(7, 27, 73, 0.03);
+  --shadow-floating: 0 20px 55px rgba(7, 27, 73, 0.09);
+  --shadow-orange: 0 8px 18px rgba(255, 138, 31, 0.19);
+  --shadow-blue: 0 6px 14px rgba(22, 132, 216, 0.15);
+
+  /* Layout */
+  --container-main: 1248px;
+  --container-checkout: 1180px;
+}
