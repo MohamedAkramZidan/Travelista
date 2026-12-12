@@ -1,0 +1,14 @@
+.secure {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  margin-top: 27px;
+  color: var(--color-text-subtle);
+  font-size: 9px;
+}
+
+.icon {
+  color: var(--color-success);
+  flex-shrink: 0;
+}

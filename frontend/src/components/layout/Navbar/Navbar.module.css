@@ -1,0 +1,138 @@
+.topbar {
+  height: 84px;
+  background-color: var(--color-surface);
+  border-bottom: 1px solid #edf1f7;
+  display: flex;
+  align-items: center;
+}
+
+.inner {
+  width: min(var(--container-main), calc(100% - 40px));
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 34px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-body);
+}
+
+.link {
+  text-decoration: none;
+  color: inherit;
+  position: relative;
+  transition: color 0.15s ease;
+}
+
+.link:hover {
+  color: var(--color-secondary);
+}
+
+.activeLink {
+  color: var(--color-secondary);
+}
+
+.activeLink::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -31px;
+  height: 3px;
+  border-radius: 3px;
+  background-color: var(--color-secondary);
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.loginLink {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.loginLink:hover {
+  color: var(--color-secondary);
+}
+
+.signupCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--color-accent);
+  color: #ffffff;
+  padding: 13px 21px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: var(--shadow-orange);
+  transition: filter 0.15s ease;
+}
+
+.signupCta:hover {
+  filter: brightness(0.97);
+}
+
+.userChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background-color: var(--color-pale-blue);
+  color: var(--color-secondary);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.logoutBtn {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.logoutBtn:hover {
+  color: var(--color-primary);
+}
+
+@media (max-width: 900px) {
+  .links {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .loginLink {
+    display: none;
+  }
+
+  .signupCta {
+    padding: 10px 15px;
+    font-size: 12px;
+  }
+}

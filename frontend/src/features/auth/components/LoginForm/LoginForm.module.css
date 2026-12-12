@@ -1,0 +1,50 @@
+.formError {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-error-bg);
+  color: var(--color-error);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.fieldRow {
+  margin-top: 17px;
+}
+
+.options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 15px;
+  font-size: 10px;
+  color: var(--color-text-secondary);
+}
+
+.remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.remember input {
+  accent-color: var(--color-secondary);
+}
+
+.forgotBtn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--color-secondary);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.forgotBtn:hover {
+  text-decoration: underline;
+}
+
+.submitBtn {
+  margin-top: 24px;
+}

@@ -1,0 +1,114 @@
+.page {
+  min-height: 900px;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1.02fr 0.98fr;
+}
+
+.visual {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-primary);
+  color: #ffffff;
+  padding: 38px 54px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.visual::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(7, 27, 73, 0.14),
+    rgba(7, 27, 73, 0.2) 34%,
+    rgba(7, 27, 73, 0.92) 100%
+  );
+  z-index: 1;
+}
+
+.visualImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.brandWrap {
+  position: relative;
+  z-index: 2;
+}
+
+.visualCopy {
+  position: relative;
+  z-index: 2;
+  max-width: 510px;
+  margin-bottom: 36px;
+}
+
+.eyebrow {
+  font-size: 10px;
+  letter-spacing: 1.8px;
+  font-weight: 800;
+  color: #9bd7ff;
+  text-transform: uppercase;
+  margin-bottom: 17px;
+}
+
+.visualCopy h1 {
+  font-size: 46px;
+  line-height: 1.12;
+  letter-spacing: -2px;
+  font-weight: 800;
+  max-width: 490px;
+}
+
+.visualCopy p {
+  font-size: 13px;
+  line-height: 1.8;
+  color: #e0eaf7;
+  margin-top: 16px;
+  max-width: 410px;
+}
+
+.visualFoot {
+  position: relative;
+  z-index: 2;
+  font-size: 10px;
+  color: var(--color-border-strong);
+  display: flex;
+  justify-content: space-between;
+}
+
+.formSide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 42px 55px;
+  background-color: var(--color-surface);
+}
+
+.formWrap {
+  width: 100%;
+  max-width: 420px;
+}
+
+@media (max-width: 760px) {
+  .page {
+    display: block;
+    min-height: 100vh;
+    height: auto;
+  }
+
+  .visual {
+    display: none;
+  }
+
+  .formSide {
+    min-height: 100vh;
+    padding: 30px 24px;
+  }
+}

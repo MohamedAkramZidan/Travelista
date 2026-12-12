@@ -1,0 +1,66 @@
+.page {
+  width: min(var(--container-main), calc(100% - 40px));
+  margin: 0 auto;
+  padding-bottom: 34px;
+}
+
+.intro {
+  padding: 34px 0 20px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  color: var(--color-secondary);
+  margin-bottom: 9px;
+}
+
+.intro h1 {
+  font-size: 34px;
+  letter-spacing: -1.5px;
+  line-height: 1.15;
+  font-weight: 800;
+  color: var(--color-primary);
+}
+
+.intro p {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin-top: 8px;
+}
+
+.tripChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background-color: var(--color-pale-blue);
+  color: var(--color-secondary);
+  padding: 10px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.content {
+  display: grid;
+  grid-template-columns: 236px 1fr;
+  gap: 26px;
+  margin-top: 29px;
+}
+
+@media (max-width: 900px) {
+  .intro {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .content {
+    grid-template-columns: 1fr;
+  }
+}

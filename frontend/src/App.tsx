@@ -1,12 +1,10 @@
 import { BrowserRouter } from "react-router-dom";
-import Brand from "./components/brand";
+import { AppRouter } from "./router/AppRouter";
 
 function App() {
   return (
     <BrowserRouter>
-      <div style={{ padding: "24px" }}>
-        <Brand />
-      </div>
+      <AppRouter />
     </BrowserRouter>
   );
 }

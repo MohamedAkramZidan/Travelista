@@ -1,0 +1,54 @@
+.formError {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--color-error-bg);
+  color: var(--color-error);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.fieldRow {
+  margin-top: 17px;
+}
+
+.termsWrap {
+  margin-top: 15px;
+}
+
+.termsCheck {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 9px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.termsCheck input {
+  accent-color: var(--color-secondary);
+  margin-top: 2px;
+}
+
+.termsCheck a {
+  color: var(--color-secondary);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.termsCheck a:hover {
+  text-decoration: underline;
+}
+
+.termsError {
+  display: block;
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-error);
+}
+
+.submitBtn {
+  margin-top: 20px;
+}

@@ -1,0 +1,139 @@
+.summary {
+  background-color: var(--color-surface);
+  border: 1px solid #e5ebf3;
+  border-radius: var(--radius-xl);
+  padding: 20px;
+  position: sticky;
+  top: 18px;
+}
+
+.summary h3 {
+  font-size: 14px;
+  color: var(--color-primary);
+  margin-bottom: 15px;
+}
+
+.route {
+  background-color: #f4f8fc;
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  margin-bottom: 15px;
+}
+
+.routeTop {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--color-text-secondary);
+}
+
+.routeMain {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 13px 0;
+}
+
+.routeMain strong {
+  font-size: 19px;
+  color: var(--color-primary);
+}
+
+.routeMain small {
+  display: block;
+  font-size: 9px;
+  color: var(--color-text-muted);
+  margin-top: 3px;
+}
+
+.routeRight {
+  text-align: right;
+}
+
+.routeMid {
+  text-align: center;
+  color: var(--color-secondary);
+  font-size: 10px;
+}
+
+.line {
+  height: 1px;
+  width: 62px;
+  background-color: var(--color-border-strong);
+  margin: 5px auto;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--color-text-secondary);
+  margin: 11px 0;
+}
+
+.row b {
+  color: var(--color-primary);
+}
+
+.total {
+  border-top: 1px solid var(--color-border);
+  margin-top: 14px;
+  padding-top: 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.total span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.total strong {
+  font-size: 21px;
+  color: var(--color-primary);
+}
+
+.cta {
+  border: 0;
+  background-color: var(--color-accent);
+  color: #ffffff;
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  font-size: 11px;
+  font-weight: 800;
+  width: 100%;
+  margin-top: 17px;
+  box-shadow: 0 7px 18px rgba(255, 138, 31, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cta:hover {
+  filter: brightness(0.97);
+}
+
+.disclaimer {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  text-align: center;
+  margin-top: 9px;
+}
+
+.previewErrorBtn {
+  display: block;
+  margin: 11px auto 0;
+  border: 0;
+  background: none;
+  color: #9a6670;
+  font-size: 9px;
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .summary {
+    position: static;
+  }
+}

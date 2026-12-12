@@ -9,22 +9,39 @@ export type AuthProvider = "email" | SocialProvider;
 
 export type AuthStatus = "idle" | "submitting" | "authenticated" | "error";
 
-export interface LoginFormValues {
+interface EmailAuthCredentials {
   email: string;
   password: string;
+}
+
+export interface LoginFormValues extends EmailAuthCredentials {
   rememberMe: boolean;
 }
 
-export interface LoginFormErrors {
+export interface LoginRequest extends EmailAuthCredentials {
+  rememberMe: boolean;
+}
+
+export interface SignupFormValues extends EmailAuthCredentials {
+  fullName: string;
+  acceptedTerms: boolean;
+}
+
+export interface SignupRequest extends EmailAuthCredentials {
+  full_name: string;
+}
+
+interface AuthFormErrors {
   email?: string;
   password?: string;
   form?: string;
 }
 
-export interface LoginRequest {
-  email: string;
-  password: string;
-  rememberMe: boolean;
+export type LoginFormErrors = AuthFormErrors;
+
+export interface SignupFormErrors extends AuthFormErrors {
+  fullName?: string;
+  acceptedTerms?: string;
 }
 
 export interface AuthSession {
@@ -41,7 +58,6 @@ export interface AuthLayoutProps {
   title: string;
   description: string;
   visualExtra?: ReactNode;
-  columnRatio?: "login" | "signup";
   children: ReactNode;
 }
 
@@ -59,14 +75,21 @@ export interface SecurityNoteProps {
   text?: string;
 }
 
-export interface LoginFormProps {
-  values: LoginFormValues;
-  errors: LoginFormErrors;
+interface AuthFormProps<TValues, TErrors> {
+  values: TValues;
+  errors: TErrors;
   isSubmitting: boolean;
-  onChange: <K extends keyof LoginFormValues>(
-    field: K,
-    value: LoginFormValues[K]
-  ) => void;
+  onChange: <K extends keyof TValues>(field: K, value: TValues[K]) => void;
   onSubmit: () => void;
+}
+
+export interface LoginFormProps
+  extends AuthFormProps<LoginFormValues, LoginFormErrors> {
   onForgotPassword?: () => void;
+}
+
+export type SignupFormProps = AuthFormProps<SignupFormValues, SignupFormErrors>;
+
+export interface SignupBenefitsListProps {
+  items: readonly string[];
 }
