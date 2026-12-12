@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Front-End
+IMPLEMENTATION_PLAN.md

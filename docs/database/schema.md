@@ -1,5 +1,40 @@
 # Relational Schema: Travel Booking System
 
+## Table of contents
+
+- [Relational Schema: Travel Booking System](#relational-schema-travel-booking-system)
+  - [Table of contents](#table-of-contents)
+  - [1. Schema at a glance](#1-schema-at-a-glance)
+  - [2. Tables in detail](#2-tables-in-detail)
+    - [User](#user)
+    - [Idempotency\_Key](#idempotency_key)
+    - [Booking](#booking)
+    - [Traveler](#traveler)
+    - [Payment](#payment)
+    - [Airport](#airport)
+    - [Airline](#airline)
+    - [Flight](#flight)
+    - [Flight\_Segment](#flight_segment)
+    - [Flight\_Fare](#flight_fare)
+    - [Flight\_Seat](#flight_seat)
+    - [Booking\_Flight](#booking_flight)
+    - [Hotel](#hotel)
+    - [Hotel\_Photo](#hotel_photo)
+    - [Hotel\_Highlight](#hotel_highlight)
+    - [Amenity](#amenity)
+    - [Hotel\_Amenity](#hotel_amenity)
+    - [Room\_Type](#room_type)
+    - [Room\_Type\_Photo](#room_type_photo)
+    - [Room\_Type\_Bed](#room_type_bed)
+    - [Rate\_Plan](#rate_plan)
+    - [Room\_Inventory](#room_inventory)
+  - [3. How the ERD was mapped](#3-how-the-erd-was-mapped)
+  - [Conventions](#conventions)
+  - [Relationships](#relationships)
+  - [Statuses and allowed transitions](#statuses-and-allowed-transitions)
+  - [Constraints](#constraints)
+  - [Decisions](#decisions)
+
 **Notation:** <u>underlined</u> = primary key (shown as **PK**), `→` = foreign key, `NULL` = optional, all other columns are `NOT NULL`.
 
 ## 1. Schema at a glance
@@ -243,17 +278,52 @@ Primary keys: `User(user_id)`, `Idempotency_Key(user_id, idempotency_key)`, `Boo
 | Composite attribute | Flattened into columns | Hotel.address → country, city, street, latitude, longitude |
 | Derived attribute | Not stored | Booking.traveler_count, Flight.departure_time / arrival_time / duration / stops, Flight_Fare.seats_left, Room_Type.starting_price, Hotel.avg_price |
 
-## 4. Derived values: how to compute them
+## Conventions
+We will use `UUID` for all IDs, and `TIMESTAMPTZ` for all moments in time.
 
-```sql
--- stops
-SELECT flight_id, COUNT(*) - 1 AS stops FROM Flight_Segment GROUP BY flight_id;
+## Relationships
 
--- seats left per class
-SELECT flight_id, cabin_class, COUNT(*) AS seats_left
-FROM Flight_Seat WHERE booking_id IS NULL GROUP BY flight_id, cabin_class;
+## Statuses and allowed transitions
+Statuses: confirmed, cancelled, expired
 
--- hotel average nightly price
-SELECT rt.hotel_id, AVG(ri.price_per_night) AS avg_price
-FROM Room_Type rt JOIN Room_Inventory ri USING (room_type_id) GROUP BY rt.hotel_id;
-```
+Transitions: 
+- pending -> confirmed, cancelled or expired
+
+## Constraints
+
+| Table Column | Rule |
+| --- | --- |
+| `Booking.status` | Must be one of `pending`, `confirmed`, `expired`, or `failed`. |
+| `Booking.check_out` | Timestamp must be strictly after `Booking.check_in`. |
+| `Booking.booking_type` | Must be one of `flight`, `hotel`, or `package`. |
+| `Booking.room_count` | Must be greater than zero. |
+| `Booking.total_amount` | Must be greater than 0. |
+| `Traveler.traveler_type` | Must be one of `adult`, `child`, or `infant`. |
+| `Payment.amount` | Must be greater than 0. |
+| `Payment.status` | Must be one of `completed`, `pending`, `failed`, or `cancelled`. |
+| `Payment.created_at` | Must be greater than `Booking.created_at`. |
+| `Flight_Segment.arrival_time` | Must be greater than `Flight_Segment.departure_time`. |
+| `Flight_Fare.cabin_class` | Must be one of `Economy`, `Premium Economy`, `Business`, or `First`. |
+| `Flight_Fare.price` | Must be greater than 0. |
+| `Hotel.star_rating` | Must be a double or float (not a small integer) and between 1 and 5. |
+| `Hotel.review_score` | Must be between 0 and 10 inclusive. |
+| `Hotel.review_count` | Must be non-negative (greater than or equal to 0). |
+| `Room_Type.capacity` | Must be greater than 0. |
+| `Room_Type_Bed.bed_count` | Must be greater than 0. |
+| `Rate_Plan.meal_plan` | Must be one of `none`, `breakfast`, `half_board`, or `full_board`. |
+| `Rate_Plan.price_adjustment` | Must be negative and stored as `Decimal (8,2)`. |
+| `Room_Inventory.available_rooms` | Must be non-negative (greater than or equal to 0). |
+| `Room_Inventory.price_per_night` | Must be non-negative (greater than or equal to 0). |
+
+## Decisions
+
+**Flights:** capacity is tracked per cabin class by the number of
+travelers, whether or not they have an assigned seat.
+
+A seat is occupied by a `confirmed` booking (payment verified), or
+
+
+Seats are released when a booking is cancelled.
+
+**Hotels:** capacity is tracked per room type per night by the number
+of rooms held or confirmed, not the number of travelers.
