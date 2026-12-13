@@ -1,0 +1,9 @@
+---
+postgres_databases:
+  - name: booking_db
+    owner: numa_usr
+    password: "{{ vault_booking_db_password }}"
+
+  - name: keycloak_db
+    owner: keycloak_usr
+    password: "{{ vault_keycloak_db_password }}"

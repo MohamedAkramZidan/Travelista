@@ -1,0 +1,147 @@
+---
+- name: Create numa user client
+  middleware_automation.keycloak.keycloak_client:
+    auth_keycloak_url: "{{ keycloak_url }}"
+    token: "{{ keycloak_token }}"
+    realm: "{{ realm_name }}"
+    client_id: "{{ app_client_id }}"
+    name: numa user client
+    enabled: true
+    protocol: openid-connect
+    public_client: false
+    standard_flow_enabled: false
+    direct_access_grants_enabled: true
+    state: present
+    protocol_mappers:
+      - name: numa-app
+        protocol: openid-connect
+        protocolMapper: oidc-audience-mapper
+        config:
+          included.custom.audience: "{{ app_audience }}"
+          access.token.claim: "true"
+          id.token.claim: "false"
+          userinfo.token.claim: "false"
+          introspection.token.claim: "true"
+      # Keycloak 26.8+ requires the client itself to be in the token audience
+      # before it may introspect that token.
+      - name: numa-backend-audience
+        protocol: openid-connect
+        protocolMapper: oidc-audience-mapper
+        config:
+          included.client.audience: "{{ app_client_id }}"
+          access.token.claim: "true"
+          id.token.claim: "false"
+          userinfo.token.claim: "false"
+          introspection.token.claim: "true"
+  no_log: true
+
+- name: Look up numa user client
+  ansible.builtin.uri:
+    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients?clientId={{ app_client_id | urlencode }}"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ keycloak_token }}"
+    status_code: 200
+  register: keycloak_app_client_lookup
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Check numa user client exists
+  ansible.builtin.assert:
+    that:
+      - keycloak_app_client_lookup.json | length == 1
+    fail_msg: "Could not find the numa user client."
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Get numa user client secret
+  ansible.builtin.uri:
+    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients/{{ keycloak_app_client_lookup.json[0].id }}/client-secret"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ keycloak_token }}"
+    status_code: 200
+  register: keycloak_app_client_secret_response
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Store numa user client secret
+  ansible.builtin.set_fact:
+    keycloak_app_client_secret: "{{ keycloak_app_client_secret_response.json.value | default('') }}"
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Check numa user client secret
+  ansible.builtin.fail:
+    msg: "Keycloak did not return the numa user client secret."
+  when:
+    - not ansible_check_mode
+    - keycloak_app_client_secret | default('') | length == 0
+
+- name: Create numa admin API client
+  middleware_automation.keycloak.keycloak_client:
+    auth_keycloak_url: "{{ keycloak_url }}"
+    token: "{{ keycloak_token }}"
+    realm: "{{ realm_name }}"
+    client_id: "{{ app_admin_client_id }}"
+    name: numa admin API client
+    enabled: true
+    protocol: openid-connect
+    public_client: false
+    standard_flow_enabled: false
+    direct_access_grants_enabled: false
+    service_accounts_enabled: true
+    state: present
+    default_client_scopes: "{{ keycloak_admin_client_default_scopes }}"
+  no_log: true
+
+- name: Look up numa admin client
+  ansible.builtin.uri:
+    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients?clientId={{ app_admin_client_id | urlencode }}"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ keycloak_token }}"
+    status_code: 200
+  register: keycloak_admin_client_lookup
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Check numa admin client exists
+  ansible.builtin.assert:
+    that:
+      - keycloak_admin_client_lookup.json | length == 1
+    fail_msg: >-
+      Expected exactly one Keycloak client for
+      {{ app_admin_client_id }}, found
+      {{ keycloak_admin_client_lookup.json | length }}.
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Store numa admin client ID
+  ansible.builtin.set_fact:
+    keycloak_admin_client_id: "{{ keycloak_admin_client_lookup.json[0].id }}"
+  when: not ansible_check_mode
+
+- name: Get numa admin client secret
+  ansible.builtin.uri:
+    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients/{{ keycloak_admin_client_id }}/client-secret"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ keycloak_token }}"
+    status_code: 200
+  register: keycloak_admin_client_secret_response
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Store numa admin client secret
+  ansible.builtin.set_fact:
+    keycloak_admin_client_secret: "{{ keycloak_admin_client_secret_response.json.value | default('') }}"
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Check numa admin client secret
+  ansible.builtin.fail:
+    msg: "Keycloak did not return the numa admin client secret."
+  when:
+    - not ansible_check_mode
+    - keycloak_admin_client_secret | default('') | length == 0

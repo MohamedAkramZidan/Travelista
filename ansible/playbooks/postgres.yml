@@ -1,0 +1,9 @@
+---
+- name: Configure PostgreSQL
+  hosts: database_servers
+
+  vars_files:
+    - ../vault/database.yaml
+
+  roles:
+    - postgres

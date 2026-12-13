@@ -1,0 +1,18 @@
+---
+- name: Copy script to target
+  copy:
+    src: ../files/migrate.sql
+    dest: /tmp/migrate.sql
+
+- name: Select target database
+  ansible.builtin.set_fact:
+    target_db: "{{ postgres_databases | selectattr('name', 'equalto', 'numa_db') | first }}"
+
+- name: Apply SQL file
+  community.postgresql.postgresql_script:
+    login_host: "{{ postgres_host }}"
+    login_port: "{{ postgres_port }}"
+    login_db: "{{ target_db.name }}"
+    login_user: "{{ target_db.owner }}"
+    login_password: "{{ target_db.password }}"
+    path: /tmp/migrate.sql

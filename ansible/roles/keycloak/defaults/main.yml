@@ -1,0 +1,56 @@
+---
+keycloak_url: http://localhost:8180
+
+# Keycloak admin
+admin_client_id: admin-cli
+keycloak_admin_user: admin
+
+# Realm configuration.
+realm_name: numa-realm
+realm_display_name: numa
+
+# password
+password_policy: "length(6) and upperCase(1) and lowerCase(1) and specialChars(1) and digits(1) and notUsername"
+
+# Clients configuration.
+app_client_id: numa-backend
+app_admin_client_id: numa-admin
+
+# Audience expected by the Auth Service.
+app_audience: numa-app
+
+# Custom realm roles.
+keycloak_realm_roles:
+  - parent
+  - doctor
+  - system_admin
+
+# realm-management client roles required.
+keycloak_admin_client_realm_management_roles:
+  - view-users
+  - manage-users
+  - query-users
+  - view-realm
+  - manage-realm
+
+# Default scopes for the admin API client.
+keycloak_admin_client_default_scopes:
+  - service_account
+  - web-origins
+  - acr
+  - roles
+  - profile
+  - basic
+  - email
+  # Required by Keycloak 26.8+ for Admin REST API tokens (kc-admin-api scope).
+  - kc-admin-api
+
+# system admin user
+keycloak_system_admin_username: sys_admin
+keycloak_system_admin_first_name: admin
+keycloak_system_admin_last_name: admin
+keycloak_system_admin_email: oma1963448@gmail.com
+
+# Runtime Auth Service settings.
+keycloak_auth_env_file: "{{ playbook_dir }}/../../.env"
+keycloak_sync_auth_env: true
