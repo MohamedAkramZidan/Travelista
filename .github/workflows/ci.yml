@@ -17,8 +17,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  ci:
-    name: Lint and Test
+  backend-test:
+    name: Backend Tests (Python / pytest)
     runs-on: ubuntu-latest
 
     steps:
@@ -41,6 +41,17 @@ jobs:
 
       - name: Run tests
         run: uv run pytest -v
+
+  frontend-lint:
+    name: Frontend Lint (Oxlint)
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'push' && (github.ref == 'refs/heads/front-end' || startsWith(github.ref, 'refs/heads/front-end/'))) ||
+      (github.event_name == 'pull_request' && (github.head_ref == 'front-end' || startsWith(github.head_ref, 'front-end/')))
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
