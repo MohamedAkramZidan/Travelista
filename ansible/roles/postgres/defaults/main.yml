@@ -1,0 +1,5 @@
+---
+postgres_databases:
+  - name: keycloak_db
+    owner: keycloak_service
+    password: "{{ keycloak_db_password }}"

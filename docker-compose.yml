@@ -1,14 +1,167 @@
-# Backend runs in Docker; the database is CockroachDB Cloud (no local database container).
+name: travelista
+
+# Local development stack:
+#   * 3-node CockroachDB cluster (the application database)
+#   * Keycloak + PostgreSQL (identity provider)
+#   * Go backend API
+#   * React frontend (Vite dev server)
+#
 # Credentials come from .env (git-ignored). Copy .env.example to .env first.
+
 services:
+  # --- CockroachDB, three nodes sharing one cluster ---------------------------
+  crdb-1:
+    image: cockroachdb/cockroach:v24.3.0
+    container_name: travelista-crdb-1
+    command: >
+      start --insecure
+      --store=type=mem,size=1GiB
+      --advertise-addr=crdb-1
+      --listen-addr=0.0.0.0:26257
+      --http-addr=0.0.0.0:8080
+      --join=crdb-1:26257,crdb-2:26257,crdb-3:26257
+    ports:
+      - "26257:26257"
+      - "8091:8080"
+    healthcheck:
+      test: ["CMD", "cockroach", "node", "status", "--insecure", "--host=localhost:26257"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  crdb-2:
+    image: cockroachdb/cockroach:v24.3.0
+    container_name: travelista-crdb-2
+    command: >
+      start --insecure
+      --store=type=mem,size=1GiB
+      --advertise-addr=crdb-2
+      --listen-addr=0.0.0.0:26257
+      --http-addr=0.0.0.0:8080
+      --join=crdb-1:26257,crdb-2:26257,crdb-3:26257
+    ports:
+      - "26258:26257"
+      - "8092:8080"
+    healthcheck:
+      test: ["CMD", "cockroach", "node", "status", "--insecure", "--host=localhost:26257"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  crdb-3:
+    image: cockroachdb/cockroach:v24.3.0
+    container_name: travelista-crdb-3
+    command: >
+      start --insecure
+      --store=type=mem,size=1GiB
+      --advertise-addr=crdb-3
+      --listen-addr=0.0.0.0:26257
+      --http-addr=0.0.0.0:8080
+      --join=crdb-1:26257,crdb-2:26257,crdb-3:26257
+    ports:
+      - "26259:26257"
+      - "8093:8080"
+    healthcheck:
+      test: ["CMD", "cockroach", "node", "status", "--insecure", "--host=localhost:26257"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # Applies database/migrations/*.sql once the cluster is healthy.
+  crdb-init:
+    image: cockroachdb/cockroach:v24.3.0
+    container_name: travelista-crdb-init
+    depends_on:
+      crdb-1:
+        condition: service_healthy
+      crdb-2:
+        condition: service_healthy
+      crdb-3:
+        condition: service_healthy
+    volumes:
+      - ./database/migrations:/migrations:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        echo "Waiting for the cluster to report three live nodes..."
+        until [ "$$(cockroach node status --insecure --host=crdb-1:26257 --format=csv | tail -n +2 | wc -l)" -ge 3 ]; do sleep 2; done
+        cockroach sql --insecure --host=crdb-1:26257 -e "CREATE DATABASE IF NOT EXISTS travelista;"
+        for file in /migrations/*.sql; do
+          echo "Applying $$file"
+          cockroach sql --insecure --host=crdb-1:26257 --database=travelista -f "$$file"
+        done
+        echo "Migrations applied."
+
+  # --- Identity provider -----------------------------------------------------
+  postgres:
+    image: postgres:19.0-alpine3.24
+    container_name: travelista-keycloak-db
+    command: ["postgres", "-c", "max_connections=200"]
+    environment:
+      POSTGRES_USER: ${KEYCLOAK_DB_USER}
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      POSTGRES_DB: ${KEYCLOAK_DB_NAME}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: travelista-keycloak
+    command: ["start-dev", "--http-port=8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_DB: postgres
+      KC_DB_URL: "jdbc:postgresql://postgres:5432/${KEYCLOAK_DB_NAME}"
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_HOST_PORT:-8180}
+      KC_HTTP_ENABLED: "true"
+    ports:
+      - "${KEYCLOAK_HOST_PORT:-8180}:8080"
+    depends_on:
+      postgres:
+        condition: service_started
+    restart: unless-stopped
+
+  # --- Application -----------------------------------------------------------
   api:
-    build: .
+    build:
+      context: ./backend
+    container_name: travelista-api
     env_file: .env
     environment:
-      ENVIRONMENT: local
+      DATABASE_URL: postgresql://root@crdb-1:26257,crdb-2:26257,crdb-3:26257/travelista?sslmode=disable
+      KEYCLOAK_URL: http://keycloak:8080
     ports:
-      - "8000:8000"
-    # Local development: mount the code and reload on change.
+      - "${API_HOST_PORT:-8000}:8080"
+    depends_on:
+      crdb-init:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_started
+    restart: unless-stopped
+
+  frontend:
+    image: node:22-alpine
+    container_name: travelista-frontend
+    working_dir: /app
+    environment:
+      VITE_API_BASE_URL: http://localhost:${API_HOST_PORT:-8000}
     volumes:
-      - ./backend:/app/backend
-    command: ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+      - ./frontend:/app
+    command: ["sh", "-c", "npm ci && npm run dev -- --host 0.0.0.0 --port 5173"]
+    ports:
+      - "${FRONTEND_HOST_PORT:-5173}:5173"
+    depends_on:
+      - api
+
+volumes:
+  postgres-data: {}

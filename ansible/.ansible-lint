@@ -1,0 +1,5 @@
+---
+# Installed collections and encrypted Vault files are not linted.
+exclude_paths:
+  - collections/
+  - vault/

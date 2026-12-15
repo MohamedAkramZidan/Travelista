@@ -1,0 +1,43 @@
+# Local Minikube values for the PostgreSQL chart.
+# PostgreSQL is internal-only and serves the dedicated Keycloak database.
+architecture: standalone
+fullnameOverride: postgresql
+
+auth:
+  enablePostgresUser: true
+  username: keycloak
+  database: keycloak
+  existingSecret: postgresql-secret
+  secretKeys:
+    adminPasswordKey: postgres-password
+    userPasswordKey: password
+
+primary:
+  persistence:
+    enabled: true
+    storageClass: standard
+    size: 2Gi
+
+  service:
+    type: ClusterIP
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  networkPolicy:
+    enabled: true
+    allowExternal: false
+    addExternalClientAccess: false
+    allowExternalEgress: false
+    extraIngress:
+      - from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: keycloak
+        ports:
+          - port: 5432

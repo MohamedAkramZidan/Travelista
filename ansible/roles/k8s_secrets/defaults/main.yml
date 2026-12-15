@@ -1,0 +1,32 @@
+---
+# Kubernetes Secret names and keys are dictated by the Helm charts:
+#   deploy/kubernetes/helm/postgresql/values-local.yaml
+#     auth.existingSecret: postgresql-secret
+#     auth.secretKeys.adminPasswordKey: postgres-password
+#     auth.secretKeys.userPasswordKey: password
+#   deploy/kubernetes/helm/keycloak/values-local.yaml
+#     auth.existingSecret: keycloak-admin-secret
+#     auth.passwordSecretKey: admin-password
+#     externalDatabase.existingSecret: postgresql-secret
+#     externalDatabase.existingSecretPasswordKey: password
+k8s_secrets_namespace: infra
+
+# Command used to talk to the cluster. Set it to an absolute path when the
+# binary is not on the PATH of the Ansible interpreter.
+k8s_secrets_kubectl: kubectl
+
+k8s_secrets_postgres_name: postgresql-secret
+k8s_secrets_postgres_admin_key: postgres-password
+k8s_secrets_postgres_user_key: password
+
+k8s_secrets_keycloak_admin_name: keycloak-admin-secret
+k8s_secrets_keycloak_admin_key: admin-password
+
+k8s_secrets_labels:
+  app.kubernetes.io/part-of: travelista
+  app.kubernetes.io/managed-by: ansible
+
+# An existing Secret whose values differ from Vault is never overwritten
+# silently: the passwords are already in use by the running PostgreSQL and
+# Keycloak instances. Set this to true (or pass -e) to rotate on purpose.
+k8s_secrets_allow_password_change: false
