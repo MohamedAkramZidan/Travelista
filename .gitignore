@@ -93,11 +93,28 @@ go.work.sum
 *.pem
 *.key
 secrets/
-vault/
+
+# Kubernetes secret examples are documentation and must be tracked; real
+# generated secrets stay local.
+!/deploy/kubernetes/resources/secrets/
+deploy/kubernetes/resources/secrets/*.yaml
+!deploy/kubernetes/resources/secrets/*.example.yaml
+
+# Ansible Vault files hold encrypted credentials; only the plaintext examples
+# are committed so a fresh clone (and CI) can run the playbooks.
+ansible/vault/*
+!ansible/vault/*.example.yaml
 
 # Logs
 *.log
 logs/
+
+# Python caches and virtualenvs
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
 
 # Test and coverage
 coverage.out
@@ -271,9 +288,3 @@ AGENTS.md
 .freebuff/
 .claude
 
-
-
-# hashCrop vault
-vault/certs/*-key.pem
-vault/data/
-vault/logs/
