@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: travelsta-ci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   ci:

@@ -1,0 +1,77 @@
+name: Travelsta Infrastructure CI
+
+on:
+  push:
+    branches:
+      - infra
+      - main
+
+  pull_request:
+    branches:
+      - infra
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: travelsta-infra-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  infra-checks:
+    name: Kubernetes and Helm Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v4.3.2
+
+      - name: Install validation dependencies
+        run: python -m pip install --upgrade pip pyyaml
+
+      - name: Validate Helm charts and Kubernetes YAML
+        run: make infra-validate
+
+      - name: Validate Docker Compose
+        run: docker compose --env-file .env.example config --quiet
+
+  ansible-checks:
+    name: Ansible Validation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Ansible and ansible-lint
+        run: |
+          python -m pip install --upgrade pip
+          pip install "ansible-core" "ansible-lint"
+
+      - name: Install Ansible collections
+        working-directory: ansible
+        run: ansible-galaxy collection install -r collections/requirements.yml
+
+      - name: Lint roles and inventory
+        working-directory: ansible
+        run: ansible-lint roles inventory
+
+      - name: Show inventory graph
+        working-directory: ansible
+        run: ansible-inventory -i inventory/development/inventory.ini --graph

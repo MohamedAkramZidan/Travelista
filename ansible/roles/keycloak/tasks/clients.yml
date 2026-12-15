@@ -1,0 +1,164 @@
+---
+- name: Create travelista user client
+  middleware_automation.keycloak.keycloak_client:
+    auth_keycloak_url: "{{ keycloak_url }}"
+    token: "{{ keycloak_token }}"
+    realm: "{{ realm_name }}"
+    client_id: "{{ app_client_id }}"
+    name: Travelista user client
+    enabled: true
+    protocol: openid-connect
+    public_client: false
+    standard_flow_enabled: false
+    direct_access_grants_enabled: true
+    state: present
+    protocol_mappers:
+      - name: travelista-app
+        protocol: openid-connect
+        protocolMapper: oidc-audience-mapper
+        config:
+          included.custom.audience: "{{ app_audience }}"
+          access.token.claim: "true"
+          id.token.claim: "false"
+          userinfo.token.claim: "false"
+          introspection.token.claim: "true"
+  no_log: true
+
+- name: Look up travelista user client
+  ansible.builtin.uri:
+    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients?clientId={{ app_client_id | urlencode }}"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ keycloak_token }}"
+    status_code: 200
+  register: keycloak_app_client_lookup
+  changed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Check travelista user client exists
+  ansible.builtin.assert:
+    that:
+      - keycloak_app_client_lookup.json | length == 1
+    fail_msg: "Could not find the travelista user client."
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Get travelista user client secret
+  ansible.builtin.uri:
+    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients/{{ keycloak_app_client_lookup.json[0].id }}/client-secret"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ keycloak_token }}"
+    status_code: 200
+  register: keycloak_app_client_secret_response
+  changed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Store travelista user client secret
+  ansible.builtin.set_fact:
+    keycloak_app_client_secret: "{{ keycloak_app_client_secret_response.json.value | default('') }}"
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Check travelista user client secret
+  ansible.builtin.fail:
+    msg: "Keycloak did not return the travelista user client secret."
+  when:
+    - not ansible_check_mode
+    - keycloak_app_client_secret | default('') | length == 0
+
+- name: Read the current travelista admin client
+  ansible.builtin.uri:
+    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients?clientId={{ app_admin_client_id | urlencode }}"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ keycloak_token }}"
+    status_code: 200
+  register: keycloak_admin_client_state
+  changed_when: false
+  no_log: true
+
+- name: Check the current travelista admin client against the desired configuration
+  ansible.builtin.set_fact:
+    keycloak_admin_client_needs_update: >-
+      {{ keycloak_admin_client_state.json | default([], true) | length == 0
+         or not (keycloak_admin_client_state.json[0].enabled | default(false) | bool)
+         or (keycloak_admin_client_state.json[0].publicClient | default(true) | bool)
+         or (keycloak_admin_client_state.json[0].standardFlowEnabled | default(true) | bool)
+         or (keycloak_admin_client_state.json[0].directAccessGrantsEnabled | default(true) | bool)
+         or not (keycloak_admin_client_state.json[0].serviceAccountsEnabled | default(false) | bool)
+         or (keycloak_admin_client_state.json[0].defaultClientScopes | default([]) | sort)
+            != (keycloak_admin_client_default_scopes | sort) }}
+
+- name: Create or update travelista admin API client
+  middleware_automation.keycloak.keycloak_client:
+    auth_keycloak_url: "{{ keycloak_url }}"
+    token: "{{ keycloak_token }}"
+    realm: "{{ realm_name }}"
+    client_id: "{{ app_admin_client_id }}"
+    name: Travelista admin API client
+    enabled: true
+    protocol: openid-connect
+    public_client: false
+    standard_flow_enabled: false
+    direct_access_grants_enabled: false
+    service_accounts_enabled: true
+    state: present
+    default_client_scopes: "{{ keycloak_admin_client_default_scopes }}"
+  when: keycloak_admin_client_needs_update | bool
+  no_log: true
+
+- name: Look up travelista admin client
+  ansible.builtin.uri:
+    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients?clientId={{ app_admin_client_id | urlencode }}"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ keycloak_token }}"
+    status_code: 200
+  register: keycloak_admin_client_lookup
+  changed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Check travelista admin client exists
+  ansible.builtin.assert:
+    that:
+      - keycloak_admin_client_lookup.json | length == 1
+    fail_msg: >-
+      Expected exactly one Keycloak client for
+      {{ app_admin_client_id }}, found
+      {{ keycloak_admin_client_lookup.json | length }}.
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Store travelista admin client ID
+  ansible.builtin.set_fact:
+    keycloak_admin_client_id: "{{ keycloak_admin_client_lookup.json[0].id }}"
+  when: not ansible_check_mode
+
+- name: Get travelista admin client secret
+  ansible.builtin.uri:
+    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients/{{ keycloak_admin_client_id }}/client-secret"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ keycloak_token }}"
+    status_code: 200
+  register: keycloak_admin_client_secret_response
+  changed_when: false
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Store travelista admin client secret
+  ansible.builtin.set_fact:
+    keycloak_admin_client_secret: "{{ keycloak_admin_client_secret_response.json.value | default('') }}"
+  no_log: true
+  when: not ansible_check_mode
+
+- name: Check travelista admin client secret
+  ansible.builtin.fail:
+    msg: "Keycloak did not return the travelista admin client secret."
+  when:
+    - not ansible_check_mode
+    - keycloak_admin_client_secret | default('') | length == 0
