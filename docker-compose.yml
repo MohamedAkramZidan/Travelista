@@ -23,7 +23,7 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
       KC_DB: postgres
-      KC_DB_URL: "jdbc:postgresql://postgres:${POSTGRES_HOST_PORT}/${KEYCLOAK_DB_NAME}"
+      KC_DB_URL: "jdbc:postgresql://postgres:5432/${KEYCLOAK_DB_NAME}"
       KC_DB_USERNAME: ${KEYCLOAK_DB_USER}
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
       KC_HOSTNAME: http://localhost:${KEYCLOAK_HOST_PORT}
@@ -34,19 +34,6 @@ services:
       postgres:
         condition: service_started
     restart: unless-stopped
-
-  # Vault secrets managment
-  vault:
-    image: hashicorp/vault:latest
-    container_name: booking_vault
-    restart: unless-stopped
-    command: vault server -config=/vault/config/vault.hcl
-    ports:
-      - "${VAULT_HOST_PORT}:8200"
-    volumes:
-      - ./vault/config:/vault/config:ro
-      - ./vault/certs:/vault/certs:ro
-      - vault_data:/vault/data
 
   # --- Services that cannot run yet --------
   auth-service:
@@ -72,4 +59,3 @@ services:
 
 volumes:
   postgres-data: {}
-  vault_data: {}
