@@ -1,5 +1,35 @@
 ---
-- name: Create or update realm  # noqa: var-naming[no-role-prefix]
+# The middleware_automation module issues an update whenever it cannot prove
+# equality (for example, Keycloak returns passwordPolicy=null for an empty
+# policy). Reading the realm first and comparing the managed fields keeps a
+# repeated run at changed=0 while still applying real drift.
+- name: Read the current realm
+  ansible.builtin.uri:
+    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ keycloak_token }}"
+    status_code: [200, 404]
+  register: keycloak_realm_state
+  changed_when: false
+  no_log: true
+
+- name: Check the current realm against the desired configuration
+  ansible.builtin.set_fact:
+    keycloak_realm_needs_update: >-
+      {{ keycloak_realm_state.status | default(404) | int != 200
+         or keycloak_realm_state.json.displayName | default('') != realm_display_name
+         or not (keycloak_realm_state.json.enabled | default(false) | bool)
+         or keycloak_realm_state.json.sslRequired | default('') != 'external'
+         or not (keycloak_realm_state.json.loginWithEmailAllowed | default(false) | bool)
+         or (keycloak_realm_state.json.duplicateEmailsAllowed | default(true) | bool)
+         or (keycloak_realm_state.json.editUsernameAllowed | default(true) | bool)
+         or not (keycloak_realm_state.json.bruteForceProtected | default(false) | bool)
+         or keycloak_realm_state.json.failureFactor | default(0) | int != keycloak_realm_failure_factor | int
+         or keycloak_realm_state.json.maxFailureWaitSeconds | default(0) | int != keycloak_realm_max_failure_wait_seconds | int
+         or keycloak_realm_state.json.passwordPolicy | default('', true) | string != realm_password_policy | string }}
+
+- name: Create or update Keycloak realm
   middleware_automation.keycloak.keycloak_realm:
     auth_keycloak_url: "{{ keycloak_url }}"
     token: "{{ keycloak_token }}"
@@ -12,15 +42,9 @@
     duplicate_emails_allowed: false
     edit_username_allowed: false
     brute_force_protected: true
-    failure_factor: 5
-    max_failure_wait_seconds: 900
-    password_policy: "{{ password_policy }}"
+    failure_factor: "{{ keycloak_realm_failure_factor }}"
+    max_failure_wait_seconds: "{{ keycloak_realm_max_failure_wait_seconds }}"
+    password_policy: "{{ realm_password_policy }}"
     state: present
-  register: realm_result
+  when: keycloak_realm_needs_update | bool
   no_log: true
-
-- name: Display realm status
-  ansible.builtin.debug:
-    msg: >-
-      Realm '{{ realm_name }}'
-      {{ 'created' if realm_result.changed else 'already configured' }}

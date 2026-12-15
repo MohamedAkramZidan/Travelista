@@ -2,13 +2,13 @@
 - name: Obtain the Keycloak administrator access token
   ansible.builtin.import_tasks: admin_tokens.yml
 
-- name: Create the Keycloak realm
+- name: Create or update the Keycloak realm
   ansible.builtin.import_tasks: realms.yml
 
-- name: Create update the managed realm roles
+- name: Create or update the managed realm roles
   ansible.builtin.import_tasks: roles.yml
 
-- name: Create update the Keycloak clients
+- name: Create or update the Keycloak clients
   ansible.builtin.import_tasks: clients.yml
 
 - name: Grant the admin client its realm-management roles
@@ -17,7 +17,31 @@
 
 - name: Create the default users
   ansible.builtin.import_tasks: users.yml
-  
-- name: Sync the env with Keycloak settings
+
+# The root .env is only refreshed once Keycloak actually serves the realm, so a
+# failed deployment never overwrites working local configuration.
+- name: Wait for Keycloak to serve the realm
+  ansible.builtin.uri:
+    url: "{{ keycloak_url }}/realms/{{ realm_name | urlencode }}/.well-known/openid-configuration"
+    method: GET
+    status_code: [200, 400, 404, 503]
+  register: keycloak_health
+  until: keycloak_health.status | default(0) | int == 200
+  retries: "{{ keycloak_health_retries }}"
+  delay: "{{ keycloak_health_delay }}"
+  changed_when: false
+  no_log: true
+
+- name: Confirm Keycloak is healthy before touching the environment file
+  ansible.builtin.assert:
+    that:
+      - keycloak_health.status | default(0) | int == 200
+    fail_msg: >-
+      Keycloak did not serve {{ realm_name }} from {{ keycloak_url }} after
+      {{ keycloak_health_retries }} attempts. The project .env was left
+      unchanged.
+    quiet: true
+
+- name: Sync the Auth Service Keycloak settings
   ansible.builtin.import_tasks: auth_env.yml
   when: not ansible_check_mode

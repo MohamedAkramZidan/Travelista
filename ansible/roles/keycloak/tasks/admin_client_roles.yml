@@ -1,87 +1,83 @@
 ---
-- name: Look up the admin API client
+- name: Get travelista admin client
   ansible.builtin.uri:
     url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients?clientId={{ app_admin_client_id }}"
     method: GET
     headers:
       Authorization: "Bearer {{ keycloak_token }}"
     status_code: 200
-  register: admin_client
+  register: keycloak_admin_client
+  changed_when: false
   no_log: true
 
-- name: Look up the realm-management client
+- name: Get realm-management client
   ansible.builtin.uri:
     url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients?clientId=realm-management"
     method: GET
     headers:
       Authorization: "Bearer {{ keycloak_token }}"
     status_code: 200
-  register: realm_management
+  register: keycloak_realm_management
+  changed_when: false
   no_log: true
 
-- name: Check that both clients exist
-  ansible.builtin.assert:
-    that:
-      - admin_client.json | length == 1
-      - realm_management.json | length == 1
-    fail_msg: "Required Keycloak clients were not found."
-    quiet: true
-
-- name: Get the admin client service account
+- name: Get admin client service account
   ansible.builtin.uri:
-    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients/{{ admin_client.json[0].id }}/service-account-user"
+    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients/{{ keycloak_admin_client.json[0].id }}/service-account-user"
     method: GET
     headers:
       Authorization: "Bearer {{ keycloak_token }}"
     status_code: 200
-  register: service_account
+  register: keycloak_service_account
+  changed_when: false
   no_log: true
 
-- name: Get available realm-management roles
+- name: Get requested realm-management roles
   ansible.builtin.uri:
-    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients/{{ realm_management.json[0].id }}/roles"
+    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/clients/{{ keycloak_realm_management.json[0].id }}/roles"
     method: GET
     headers:
       Authorization: "Bearer {{ keycloak_token }}"
     status_code: 200
-  register: available_roles
+  register: keycloak_available_roles
+  changed_when: false
   no_log: true
 
 - name: Get current service account roles
   ansible.builtin.uri:
-    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/users/{{ service_account.json.id }}/role-mappings/clients/{{ realm_management.json[0].id }}"
+    url: >-
+      {{ keycloak_url ~ '/admin/realms/' ~ realm_name ~ '/users/' ~
+         keycloak_service_account.json.id ~ '/role-mappings/clients/' ~
+         keycloak_realm_management.json[0].id }}
     method: GET
     headers:
       Authorization: "Bearer {{ keycloak_token }}"
     status_code: 200
-  register: current_roles
+  register: keycloak_current_roles
+  changed_when: false
   no_log: true
 
-- name: Select requested roles
+- name: Find missing admin roles
   ansible.builtin.set_fact:
-    requested_roles: "{{ available_roles.json | selectattr('name', 'in', keycloak_admin_client_realm_management_roles) | list }}"
-    key_value: ""
+    keycloak_missing_roles: >-
+      {{ keycloak_available_roles.json
+         | selectattr('name', 'in', keycloak_admin_client_realm_management_roles)
+         | rejectattr('name', 'in', keycloak_current_roles.json
+            | map(attribute='name') | list)
+         | list }}
 
-- name: Check that all requested roles exist
-  ansible.builtin.assert:
-    that:
-      - requested_roles | length == keycloak_admin_client_realm_management_roles | length
-    fail_msg: "One or more requested realm-management roles do not exist."
-    quiet: true
-
-- name: Find missing roles
-  ansible.builtin.set_fact:
-    missing_roles: "{{ requested_roles | rejectattr('name', 'in', current_roles.json | map(attribute='name') | list) | list }}"
-    key_value: ""
-
-- name: Grant missing roles to the service account
+- name: Grant missing roles to admin service account
   ansible.builtin.uri:
-    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/users/{{ service_account.json.id }}/role-mappings/clients/{{ realm_management.json[0].id }}"
+    url: >-
+      {{ keycloak_url ~ '/admin/realms/' ~ realm_name ~ '/users/' ~
+         keycloak_service_account.json.id ~ '/role-mappings/clients/' ~
+         keycloak_realm_management.json[0].id }}
     method: POST
     headers:
       Authorization: "Bearer {{ keycloak_token }}"
     body_format: json
-    body: "{{ missing_roles }}"
+    body: "{{ keycloak_missing_roles }}"
     status_code: 204
-  when: missing_roles | length > 0
+  when: keycloak_missing_roles | length > 0
+  changed_when: true
   no_log: true

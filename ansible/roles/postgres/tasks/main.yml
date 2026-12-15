@@ -5,8 +5,5 @@
 - name: Create PostgreSQL databases
   ansible.builtin.import_tasks: databases.yml
 
-- name: Apply database script
-  ansible.builtin.import_tasks: script.yml
-
 - name: Verify database connectivity
   ansible.builtin.import_tasks: verify.yml

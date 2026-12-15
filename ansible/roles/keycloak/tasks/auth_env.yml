@@ -1,46 +1,81 @@
 ---
-- name: Check environment file
+# Maintains the project's root .env after Keycloak is configured.
+#
+# Only key/value lines are touched: existing keys are replaced in place, missing
+# keys are appended, and unrelated entries are preserved. The file is created
+# with mode 0600 when absent and lives at the repository root, never on a remote
+# host (delegate_to keeps it on the controller).
+- name: Check the project environment file
   ansible.builtin.stat:
     path: "{{ keycloak_auth_env_file }}"
   register: keycloak_auth_env
+  delegate_to: localhost
   when: keycloak_sync_auth_env | bool
 
-- name: Ensure environment file exists
-  ansible.builtin.fail:
-    msg: >-
-      The  environment file {{ keycloak_auth_env_file }} does not
-      exist. Create it from .env.example or disable keycloak_sync_auth_env.
+- name: Create the project environment file when missing
+  ansible.builtin.file:
+    path: "{{ keycloak_auth_env_file }}"
+    state: touch
+    mode: "0600"
+    access_time: preserve
+    modification_time: preserve
+  delegate_to: localhost
+  changed_when: false
   when:
     - keycloak_sync_auth_env | bool
     - not (keycloak_auth_env.stat.exists | default(false))
 
-- name: Set environment file permissions
+- name: Restrict the project environment file permissions
   ansible.builtin.file:
     path: "{{ keycloak_auth_env_file }}"
     mode: "0600"
-  when:
-    - keycloak_sync_auth_env | bool
-    - keycloak_auth_env.stat.exists | default(false)
+  delegate_to: localhost
+  when: keycloak_sync_auth_env | bool
 
-- name: Sync Keycloak settings to environment file
+# keycloak_admin_password is the bootstrap administrator password from Ansible
+# Vault. It is never generated here, so repeated runs keep the same credential.
+- name: Synchronise the Keycloak settings in the project environment file
   ansible.builtin.lineinfile:
     path: "{{ keycloak_auth_env_file }}"
-    regexp: "{{ item.regexp }}"
-    line: "{{ item.line }}"
-  loop:
-    - regexp: '^KEYCLOAK_REALM='
-      line: "KEYCLOAK_REALM={{ realm_name }}"
-    - regexp: '^KEYCLOAK_AUDIENCE='
-      line: "KEYCLOAK_AUDIENCE={{ app_audience }}"
-    - regexp: '^KEYCLOAK_CLIENT_ID='
-      line: "KEYCLOAK_CLIENT_ID={{ app_client_id }}"
-    - regexp: '^KEYCLOAK_ADMIN_CLIENT_ID='
-      line: "KEYCLOAK_ADMIN_CLIENT_ID={{ app_admin_client_id }}"
-    - regexp: '^KEYCLOAK_CLIENT_SECRET='
-      line: "KEYCLOAK_CLIENT_SECRET={{ keycloak_app_client_secret }}"
-    - regexp: '^KEYCLOAK_ADMIN_CLIENT_SECRET='
-      line: "KEYCLOAK_ADMIN_CLIENT_SECRET={{ keycloak_admin_client_secret }}"
+    regexp: '^{{ item.key }}='
+    line: '{{ item.key }}={{ item.value }}'
+    state: present
+    create: true
+    mode: "0600"
+  loop: "{{ keycloak_auth_env_entries }}"
+  loop_control:
+    label: "{{ item.key }}"
+  vars:
+    keycloak_auth_env_entries:
+      - key: KEYCLOAK_URL
+        value: "{{ keycloak_url }}"
+      - key: KEYCLOAK_ADMIN
+        value: "{{ keycloak_admin_user }}"
+      # Docker Compose reads the *_USERNAME alias; keep both in sync.
+      - key: KEYCLOAK_ADMIN_USERNAME
+        value: "{{ keycloak_admin_user }}"
+      - key: KEYCLOAK_ADMIN_PASSWORD
+        value: "{{ keycloak_admin_password }}"
+      - key: KEYCLOAK_REALM
+        value: "{{ realm_name }}"
+      - key: KEYCLOAK_AUDIENCE
+        value: "{{ app_audience }}"
+      - key: KEYCLOAK_CLIENT_ID
+        value: "{{ app_client_id }}"
+      - key: KEYCLOAK_ADMIN_CLIENT_ID
+        value: "{{ app_admin_client_id }}"
+      - key: KEYCLOAK_CLIENT_SECRET
+        value: "{{ keycloak_app_client_secret }}"
+      - key: KEYCLOAK_ADMIN_CLIENT_SECRET
+        value: "{{ keycloak_admin_client_secret }}"
+  delegate_to: localhost
   no_log: true
-  when:
-    - keycloak_sync_auth_env | bool
-    - keycloak_auth_env.stat.exists | default(false)
+  when: keycloak_sync_auth_env | bool
+
+- name: Report the synchronised environment file
+  ansible.builtin.debug:
+    msg: >-
+      {{ keycloak_auth_env_file }} now carries KEYCLOAK_URL,
+      KEYCLOAK_ADMIN(_USERNAME), KEYCLOAK_ADMIN_PASSWORD, KEYCLOAK_REALM and the
+      client settings (mode 0600). Values are not shown.
+  when: keycloak_sync_auth_env | bool

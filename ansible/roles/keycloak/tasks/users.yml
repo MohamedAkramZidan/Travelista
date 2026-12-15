@@ -6,8 +6,13 @@
     headers:
       Authorization: "Bearer {{ keycloak_token }}"
     status_code: 200
-  register: system_admin_lookup
-  no_log: false
+  register: keycloak_system_admin_lookup
+  changed_when: false
+  no_log: true
+
+- name: Record the current system admin profile
+  ansible.builtin.set_fact:
+    keycloak_system_admin_current: "{{ keycloak_system_admin_lookup.json | first | default({}) }}"
 
 - name: Create system admin user
   ansible.builtin.uri:
@@ -26,15 +31,26 @@
       emailVerified: true
       credentials:
         - type: password
-          value: "{{ vault_sys_user_password }}"
+          value: "{{ keycloak_system_admin_password }}"
           temporary: false
     status_code: 201
-  when: system_admin_lookup.json | length == 0
-  no_log: false
+  when: keycloak_system_admin_current | length == 0
+  changed_when: true
+  no_log: true
 
-- name: Update existing system admin user
+- name: Check the existing system admin profile
+  ansible.builtin.set_fact:
+    keycloak_system_admin_needs_update: >-
+      {{ keycloak_system_admin_current | length > 0 and
+         (keycloak_system_admin_current.get('firstName', '') != keycloak_system_admin_first_name or
+          keycloak_system_admin_current.get('lastName', '') != keycloak_system_admin_last_name or
+          keycloak_system_admin_current.get('email', '') != keycloak_system_admin_email or
+          not (keycloak_system_admin_current.get('enabled', false) | bool) or
+          not (keycloak_system_admin_current.get('emailVerified', false) | bool)) }}
+
+- name: Update an out-of-date system admin profile
   ansible.builtin.uri:
-    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/users/{{ system_admin_lookup.json[0].id }}"
+    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/users/{{ keycloak_system_admin_current.id }}"
     method: PUT
     headers:
       Authorization: "Bearer {{ keycloak_token }}"
@@ -48,12 +64,16 @@
       enabled: true
       emailVerified: true
     status_code: 204
-  when: system_admin_lookup.json | length > 0
-  no_log: false
+  when: keycloak_system_admin_needs_update | bool
+  changed_when: true
+  no_log: true
 
-- name: Set system admin password
+# Keycloak never returns the current password, so a reset cannot be compared.
+# It is therefore opt-in: set keycloak_reset_system_admin_password=true to force
+# it. A newly created user already got the password in the create call above.
+- name: Reset the system admin password when requested
   ansible.builtin.uri:
-    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/users/{{ system_admin_lookup.json[0].id }}/reset-password"
+    url: "{{ keycloak_url }}/admin/realms/{{ realm_name }}/users/{{ keycloak_system_admin_current.id }}/reset-password"
     method: PUT
     headers:
       Authorization: "Bearer {{ keycloak_token }}"
@@ -61,8 +81,11 @@
     body_format: json
     body:
       type: password
-      value: "{{ vault_sys_user_password }}"
+      value: "{{ keycloak_system_admin_password }}"
       temporary: false
     status_code: 204
-  when: system_admin_lookup.json | length > 0
-  no_log: false
+  when:
+    - keycloak_system_admin_current | length > 0
+    - keycloak_reset_system_admin_password | bool
+  changed_when: true
+  no_log: true

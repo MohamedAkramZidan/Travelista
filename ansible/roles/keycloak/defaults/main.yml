@@ -1,29 +1,36 @@
 ---
-keycloak_url: http://localhost:8180
+keycloak_url: "http://localhost:8180"
+
+# Health gate before the root .env is refreshed.
+keycloak_health_retries: 30
+keycloak_health_delay: 5
 
 # Keycloak admin
-admin_client_id: admin-cli
-keycloak_admin_user: admin
+admin_client_id: "admin-cli" # noqa: var-naming[no-role-prefix]
+keycloak_admin_user: "admin"
 
 # Realm configuration.
-realm_name: numa-realm
-realm_display_name: numa
+realm_name: travelista-realm # noqa: var-naming[no-role-prefix]
+realm_display_name: Travelista # noqa: var-naming[no-role-prefix]
 
-# password
-password_policy: "length(6) and upperCase(1) and lowerCase(1) and specialChars(1) and digits(1) and notUsername"
+# No password policy is configured in travelista-realm.
+realm_password_policy: "" # noqa: var-naming[no-role-prefix]
+keycloak_realm_failure_factor: 5
+keycloak_realm_max_failure_wait_seconds: 900
 
 # Clients configuration.
-app_client_id: numa-backend
-app_admin_client_id: numa-admin
+app_admin_client_id: travelista-admin-client # noqa: var-naming[no-role-prefix]
+app_client_id: "travelista-client" # noqa: var-naming[no-role-prefix]
 
 # Audience expected by the Auth Service.
-app_audience: numa-app
+app_audience: "travelista-app" # noqa: var-naming[no-role-prefix]
 
-# Custom realm roles.
+# Custom realm roles. Must match KeycloakAuthService.Domain/Common/DefaultRoles.cs.
+# The application only reads these roles; it never creates them.
 keycloak_realm_roles:
-  - parent
-  - doctor
-  - system_admin
+  - staff
+  - manager
+  - system_administrator
 
 # realm-management client roles required.
 keycloak_admin_client_realm_management_roles:
@@ -42,15 +49,19 @@ keycloak_admin_client_default_scopes:
   - profile
   - basic
   - email
-  # Required by Keycloak 26.8+ for Admin REST API tokens (kc-admin-api scope).
-  - kc-admin-api
 
 # system admin user
+# Keycloak never exposes the current password, so a reset cannot be compared with
+# the desired one. Set this to true to force a reset on every run; otherwise the
+# password is only set when the user is created.
+keycloak_reset_system_admin_password: false
 keycloak_system_admin_username: sys_admin
 keycloak_system_admin_first_name: admin
 keycloak_system_admin_last_name: admin
-keycloak_system_admin_email: oma1963448@gmail.com
+keycloak_system_admin_email: sys_admin@gmail.com
 
-# Runtime Auth Service settings.
+# Runtime Auth Service settings. After provisioning, the generated client IDs
+# and secrets are written to the untracked .env that Docker Compose reads.
+# Set keycloak_sync_auth_env to false to skip writing them.
 keycloak_auth_env_file: "{{ playbook_dir }}/../../.env"
 keycloak_sync_auth_env: true

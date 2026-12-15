@@ -6,7 +6,7 @@
     login_host: "{{ postgres_host }}"
     login_port: "{{ postgres_port }}"
     login_user: "{{ postgres_admin_user }}"
-    login_password: "{{ vault_postgres_admin_password }}"
+    login_password: "{{ postgres_admin_password }}"
     maintenance_db: "{{ postgres_default_db }}"
     state: present
   loop: "{{ postgres_databases }}"
