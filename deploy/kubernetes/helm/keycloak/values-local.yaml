@@ -1,0 +1,76 @@
+# Local Minikube values for the Keycloak chart.
+# Keycloak uses the separately deployed PostgreSQL release; the bundled
+# PostgreSQL subchart is disabled.
+fullnameOverride: keycloak
+replicaCount: 1
+
+auth:
+  adminUser: admin
+  existingSecret: keycloak-admin-secret
+  passwordSecretKey: admin-password
+
+postgresql:
+  enabled: false
+
+externalDatabase:
+  host: postgresql.infra-ns.svc.cluster.local
+  port: 5432
+  user: keycloak
+  database: keycloak
+  schema: public
+  existingSecret: postgresql-secret
+  existingSecretPasswordKey: password
+
+proxyHeaders: xforwarded
+hostnameStrict: false
+production: false
+
+ingress:
+  enabled: true
+  ingressClassName: traefik
+  hostname: keycloak.local
+  pathType: Prefix
+  tls: true
+  selfSigned: true
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+startupProbe:
+  enabled: true
+  initialDelaySeconds: 30
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 60
+
+readinessProbe:
+  enabled: true
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+livenessProbe:
+  enabled: true
+  initialDelaySeconds: 120
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+networkPolicy:
+  enabled: true
+  allowExternal: false
+  allowExternalEgress: false
+  addExternalClientAccess: false
+  ingressNSMatchLabels:
+    kubernetes.io/metadata.name: traefik
+  ingressNSPodMatchLabels:
+    app.kubernetes.io/name: traefik
