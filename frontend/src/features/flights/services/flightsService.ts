@@ -1,4 +1,5 @@
-import { MOCK_AIRPORTS } from "../../home/services/homeService";
+import { api } from "../../../lib/http";
+import type { Airport } from "../../../types/travel";
 import type {
   DepartureTimeWindow,
   FlightFilterState,
@@ -16,159 +17,114 @@ export const DEFAULT_FLIGHT_FILTERS: FlightFilterState = {
   cabinBagIncluded: false,
 };
 
-export const MOCK_FLIGHT_OFFERS: readonly FlightOffer[] = [
-  {
-    flight_id: "11111111-1111-4111-8111-111111111101",
-    airline: "Turkish Airlines",
-    flight_number: "TK 697",
-    total_seats: 180,
-    origin: "HBE",
-    destination: "IST",
-    originCity: "Alexandria",
-    destinationCity: "Istanbul",
-    departure_time: "2026-12-18T03:40:00Z",
-    arrival_time: "2026-12-18T09:15:00Z",
-    created_at: "2026-12-01T10:00:00Z",
-    aircraft: "Airbus A321",
-    stops: 1,
-    connectionCity: "Istanbul Sabiha",
-    durationLabel: "5h 35m",
-    durationMinutes: 335,
-    pricePerPerson: 286,
-    currency: "USD",
-    cabinClass: "Economy",
-    baggageLabel: "23 kg checked",
-    hasCheckedBag: true,
-    hasCabinBag: true,
-    fareNote: "Flexible fare available",
-    isFlexible: true,
-    badgeLabel: "BEST MATCH",
-    badgeTone: "success",
-  },
-  {
-    flight_id: "11111111-1111-4111-8111-111111111102",
-    airline: "EgyptAir",
-    flight_number: "MS 737",
-    total_seats: 162,
-    origin: "HBE",
-    destination: "IST",
-    originCity: "Alexandria",
-    destinationCity: "Istanbul",
-    departure_time: "2026-12-18T08:10:00Z",
-    arrival_time: "2026-12-18T14:20:00Z",
-    created_at: "2026-12-01T10:00:00Z",
-    aircraft: "Boeing 737-800",
-    stops: 1,
-    connectionCity: "Cairo",
-    durationLabel: "6h 10m",
-    durationMinutes: 370,
-    pricePerPerson: 312,
-    currency: "USD",
-    cabinClass: "Economy",
-    baggageLabel: "23 kg checked",
-    hasCheckedBag: true,
-    hasCabinBag: true,
-    fareNote: "Seat selection available",
-    isFlexible: true,
-    badgeLabel: "GOOD VALUE",
-    badgeTone: "blue",
-  },
-  {
-    flight_id: "11111111-1111-4111-8111-111111111103",
-    airline: "Aegean Airlines",
-    flight_number: "A3 933",
-    total_seats: 174,
-    origin: "HBE",
-    destination: "IST",
-    originCity: "Alexandria",
-    destinationCity: "Istanbul",
-    departure_time: "2026-12-18T16:55:00Z",
-    arrival_time: "2026-12-19T00:15:00Z",
-    created_at: "2026-12-01T10:00:00Z",
-    aircraft: "Airbus A320",
-    stops: 1,
-    connectionCity: "Athens",
-    durationLabel: "7h 20m",
-    durationMinutes: 440,
-    pricePerPerson: 348,
-    currency: "USD",
-    cabinClass: "Economy",
-    baggageLabel: "8 kg cabin only",
-    hasCheckedBag: false,
-    hasCabinBag: true,
-    fareNote: "Standard fare conditions",
-    isFlexible: false,
-    badgeLabel: "POPULAR ROUTE",
-    badgeTone: "neutral",
-    arrivalDayOffset: 1,
-  },
-  {
-    flight_id: "11111111-1111-4111-8111-111111111104",
-    airline: "Turkish Airlines",
-    flight_number: "TK 699",
-    total_seats: 180,
-    origin: "HBE",
-    destination: "IST",
-    originCity: "Alexandria",
-    destinationCity: "Istanbul",
-    departure_time: "2026-12-18T11:20:00Z",
-    arrival_time: "2026-12-18T13:35:00Z",
-    created_at: "2026-12-01T10:00:00Z",
-    aircraft: "Airbus A321neo",
-    stops: 0,
-    durationLabel: "2h 15m",
-    durationMinutes: 135,
-    pricePerPerson: 394,
-    currency: "USD",
-    cabinClass: "Economy",
-    baggageLabel: "23 kg checked",
-    hasCheckedBag: true,
-    hasCabinBag: true,
-    fareNote: "Nonstop · Flexible fare available",
-    isFlexible: true,
-    badgeLabel: "FASTEST",
-    badgeTone: "blue",
-  },
-  {
-    flight_id: "11111111-1111-4111-8111-111111111105",
-    airline: "EgyptAir",
-    flight_number: "MS 739",
-    total_seats: 162,
-    origin: "HBE",
-    destination: "DXB",
-    originCity: "Alexandria",
-    destinationCity: "Dubai",
-    departure_time: "2026-12-18T10:05:00Z",
-    arrival_time: "2026-12-18T16:15:00Z",
-    created_at: "2026-12-01T10:00:00Z",
-    aircraft: "Boeing 737-800",
-    stops: 1,
-    connectionCity: "Cairo",
-    durationLabel: "4h 10m",
-    durationMinutes: 250,
-    pricePerPerson: 365,
-    currency: "USD",
-    cabinClass: "Economy",
-    baggageLabel: "23 kg checked",
-    hasCheckedBag: true,
-    hasCabinBag: true,
-    fareNote: "Flexible fare available",
-    isFlexible: true,
-    badgeLabel: "BEST MATCH",
-    badgeTone: "success",
-  },
-];
-
-function getDepartureWindow(isoTime: string): DepartureTimeWindow {
-  const hour = new Date(isoTime).getUTCHours();
-  if (hour >= 5 && hour < 9) return "early-morning";
-  if (hour >= 9 && hour < 12) return "morning";
-  if (hour >= 12 && hour < 18) return "afternoon";
-  return "evening";
+interface BackendFlight {
+  flight_id: string;
+  airline: string;
+  flight_number: string;
+  total_seats: number;
+  origin: string;
+  origin_city: string;
+  origin_name: string;
+  destination: string;
+  destination_city: string;
+  destination_name: string;
+  departure_time: string;
+  arrival_time: string;
+  aircraft: string | null;
+  stops: number;
+  price_from: number;
+  currency: string;
+  seats_available: number;
 }
 
-export function getFlightAirports() {
-  return MOCK_AIRPORTS;
+function mapFlight(row: BackendFlight): FlightOffer {
+  const departure = new Date(row.departure_time);
+  const arrival = new Date(row.arrival_time);
+  const durationMinutes = Math.max(
+    0,
+    Math.round((arrival.getTime() - departure.getTime()) / 60000)
+  );
+  const hours = Math.floor(durationMinutes / 60);
+  const minutes = durationMinutes % 60;
+
+  return {
+    flight_id: row.flight_id,
+    airline: row.airline,
+    flight_number: row.flight_number,
+    total_seats: row.total_seats,
+    origin: row.origin,
+    destination: row.destination,
+    departure_time: row.departure_time,
+    arrival_time: row.arrival_time,
+    created_at: row.departure_time,
+    originCity: row.origin_city,
+    destinationCity: row.destination_city,
+    aircraft: row.aircraft ?? "Aircraft",
+    stops: row.stops,
+    durationLabel: `${hours}h ${String(minutes).padStart(2, "0")}m`,
+    durationMinutes,
+    pricePerPerson: row.price_from,
+    currency: row.currency as FlightOffer["currency"],
+    cabinClass: "Economy",
+    baggageLabel: "Cabin bag included",
+    hasCheckedBag: false,
+    hasCabinBag: true,
+    fareNote: `${row.seats_available} seat${row.seats_available === 1 ? "" : "s"} left`,
+    isFlexible: false,
+    badgeLabel: row.stops === 0 ? "NONSTOP" : undefined,
+    badgeTone: row.stops === 0 ? "success" : undefined,
+  };
+}
+
+export async function fetchAirports(): Promise<Airport[]> {
+  const result = await api.get<Airport[]>("/api/v1/airports", { auth: false });
+  return result.data;
+}
+
+export interface FlightSearchResult {
+  offers: FlightOffer[];
+  total: number;
+  totalPages: number;
+  page: number;
+  limit: number;
+}
+
+export interface FlightQuery {
+  origin?: string;
+  destination?: string;
+  departureDate?: string;
+  cabinClass?: string;
+  page?: number;
+  limit?: number;
+}
+
+export async function fetchFlights(query: FlightQuery = {}): Promise<FlightSearchResult> {
+  const params = new URLSearchParams();
+  if (query.origin) params.set("origin", query.origin);
+  if (query.destination) params.set("destination", query.destination);
+  if (query.departureDate) params.set("departure_date", query.departureDate);
+  params.set("page", String(query.page ?? 1));
+  params.set("limit", String(query.limit ?? 50));
+
+  const result = await api.get<BackendFlight[]>(
+    `/api/v1/flights?${params.toString()}`,
+    { auth: false }
+  );
+  return {
+    offers: result.data.map(mapFlight),
+    total: result.meta?.total ?? result.data.length,
+    totalPages: result.meta?.totalPages ?? 1,
+    page: result.meta?.page ?? 1,
+    limit: result.meta?.limit ?? result.data.length,
+  };
+}
+
+function getDepartureWindow(iso: string): DepartureTimeWindow {
+  const hour = new Date(iso).getHours();
+  if (hour < 6) return "early-morning";
+  if (hour < 12) return "morning";
+  if (hour < 18) return "afternoon";
+  return "evening";
 }
 
 export function filterAndSortFlights(

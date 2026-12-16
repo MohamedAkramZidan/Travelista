@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "../../../router/routes";
 import {
@@ -7,12 +7,54 @@ import {
   loadSecurityState,
   loadTravelDocuments,
 } from "../services/accountService";
+import type {
+  AccountSecurityState,
+  PersonalProfile,
+  TravelDocument,
+} from "../types/account.types";
+
+const EMPTY_PROFILE: PersonalProfile = {
+  fullName: "",
+  email: "",
+  dateOfBirth: "",
+  phone: "",
+  nationality: "",
+  countryOfResidence: "",
+  city: "",
+  emergencyContactName: "",
+  emergencyContactPhone: "",
+};
+
+const EMPTY_SECURITY: AccountSecurityState = {
+  passwordUpdatedLabel: "Managed by Keycloak",
+  twoFactorEnabled: false,
+  activeSessions: [],
+};
 
 export function useAccountOverview() {
   const navigate = useNavigate();
-  const [profile] = useState(() => loadPersonalProfile());
-  const [documents] = useState(() => loadTravelDocuments());
-  const [security] = useState(() => loadSecurityState());
+  const [profile, setProfile] = useState<PersonalProfile>(EMPTY_PROFILE);
+  const [documents, setDocuments] = useState<TravelDocument[]>([]);
+  const [security, setSecurity] = useState<AccountSecurityState>(EMPTY_SECURITY);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      loadPersonalProfile(),
+      loadTravelDocuments(),
+      loadSecurityState(),
+    ])
+      .then(([loadedProfile, loadedDocuments, loadedSecurity]) => {
+        if (!active) return;
+        setProfile(loadedProfile);
+        setDocuments(loadedDocuments);
+        setSecurity(loadedSecurity);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const completion = useMemo(
     () => computeProfileCompletion(profile, documents),

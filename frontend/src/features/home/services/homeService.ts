@@ -1,47 +1,7 @@
-import type {
-  Airport,
-  FlightSearchQuery,
-  StaySearchQuery,
-} from "../../../types/travel";
+import type { FlightSearchQuery, StaySearchQuery } from "../../../types/travel";
 import type { AssuranceItem, FeaturedDestination } from "../types/home.types";
 
-export const MOCK_AIRPORTS: readonly Airport[] = [
-  {
-    iata_code: "HBE",
-    name: "Borg El Arab International Airport",
-    city: "Alexandria",
-    country: "Egypt",
-    timezone: "Africa/Cairo",
-  },
-  {
-    iata_code: "IST",
-    name: "Istanbul Airport",
-    city: "Istanbul",
-    country: "Türkiye",
-    timezone: "Europe/Istanbul",
-  },
-  {
-    iata_code: "DXB",
-    name: "Dubai International Airport",
-    city: "Dubai",
-    country: "United Arab Emirates",
-    timezone: "Asia/Dubai",
-  },
-  {
-    iata_code: "CAI",
-    name: "Cairo International Airport",
-    city: "Cairo",
-    country: "Egypt",
-    timezone: "Africa/Cairo",
-  },
-  {
-    iata_code: "CDG",
-    name: "Charles de Gaulle Airport",
-    city: "Paris",
-    country: "France",
-    timezone: "Europe/Paris",
-  },
-];
+
 
 export const FEATURED_DESTINATIONS: readonly FeaturedDestination[] = [
   {
@@ -114,11 +74,17 @@ export const HOME_ASSURANCE_ITEMS: readonly AssuranceItem[] = [
   },
 ];
 
+function defaultDate(offsetDays: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  return date.toISOString().slice(0, 10);
+}
+
 export const DEFAULT_FLIGHT_SEARCH_QUERY: FlightSearchQuery = {
   origin: "HBE",
   destination: "",
-  departureDate: "2026-12-18",
-  returnDate: "2026-12-25",
+  departureDate: defaultDate(7),
+  returnDate: defaultDate(14),
   travelers: {
     adults: 1,
     children: 0,
@@ -129,8 +95,8 @@ export const DEFAULT_FLIGHT_SEARCH_QUERY: FlightSearchQuery = {
 
 export const DEFAULT_STAY_SEARCH_QUERY: StaySearchQuery = {
   destination: "",
-  checkIn: "2026-12-18",
-  checkOut: "2026-12-25",
+  checkIn: defaultDate(7),
+  checkOut: defaultDate(10),
   occupancy: {
     adults: 2,
     children: 0,

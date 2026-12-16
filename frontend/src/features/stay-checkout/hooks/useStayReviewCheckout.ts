@@ -5,6 +5,7 @@ import type {
   PaymentCardDetails,
   PaymentMethodType,
 } from "../../../components/ui";
+import { submitStayBooking } from "../../../lib/checkout";
 import { ROUTES } from "../../../router/routes";
 import {
   calculateStayExtrasTotal,
@@ -38,6 +39,8 @@ export function useStayReviewCheckout() {
     useState<PaymentCardDetails>(INITIAL_CARD_DETAILS);
   const [bookingResult, setBookingResult] =
     useState<BookingResultState | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   function handleChangeCardField<K extends keyof PaymentCardDetails>(
     field: K,
@@ -51,8 +54,27 @@ export function useStayReviewCheckout() {
     [draft.selectedExtraIds]
   );
 
-  function handleConfirmAndPay() {
-    setBookingResult({ status: "success", referenceCode: "TRV-STAY-4920" });
+  async function handleConfirmAndPay() {
+    setIsProcessing(true);
+    setSubmitError(null);
+    try {
+      const submission = await submitStayBooking({
+        hotelId: draft.hotel.hotel_id,
+        roomName: draft.roomName,
+        checkIn: draft.checkIn,
+        checkOut: draft.checkOut,
+        guests: draft.adults + draft.children,
+        rooms: draft.rooms,
+      });
+      setBookingResult({ status: "success", referenceCode: submission.reference });
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : "The booking could not be completed."
+      );
+      setBookingResult({ status: "error" });
+    } finally {
+      setIsProcessing(false);
+    }
   }
 
   function handlePreviewError() {
@@ -82,6 +104,8 @@ export function useStayReviewCheckout() {
     paymentMethod,
     cardDetails,
     bookingResult,
+    isProcessing,
+    submitError,
     extrasTotal,
     setPaymentMethod,
     handleChangeCardField,

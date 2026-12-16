@@ -47,6 +47,7 @@ export interface SignupFormErrors extends AuthFormErrors {
 export interface AuthSession {
   user: User;
   accessToken: string;
+  refreshToken: string;
   expiresAt: ISODateTimeString;
   provider: AuthProvider;
 }

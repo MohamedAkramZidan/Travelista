@@ -1,85 +1,137 @@
-import { getStoredSession } from "../../auth";
+import { api } from "../../../lib/http";
 import type {
   AccountSecurityState,
+  ActiveSessionItem,
   PersonalProfile,
   TravelDocument,
 } from "../types/account.types";
 
-const PROFILE_STORAGE_KEY = "travelista.account.profile";
-const DOCUMENTS_STORAGE_KEY = "travelista.account.documents";
-const SECURITY_STORAGE_KEY = "travelista.account.security";
+interface BackendUser {
+  id: string;
+  full_name: string;
+  email: string;
+  emailVerified: boolean;
+  phone?: string;
+  dateOfBirth?: string;
+  nationality?: string;
+  countryOfResidence?: string;
+  city?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+}
 
-export function loadPersonalProfile(): PersonalProfile {
-  const sessionUser = getStoredSession()?.user;
-  const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
-  if (raw) {
-    try {
-      return JSON.parse(raw) as PersonalProfile;
-    } catch {
-      // fall through to default
-    }
-  }
+interface BackendDocument {
+  id: string;
+  documentType: "Passport" | "National ID";
+  documentNumber: string;
+  issuingCountry: string;
+  issueDate: string;
+  expiryDate: string;
+  isPrimary: boolean;
+}
 
+function toProfile(user: BackendUser): PersonalProfile {
   return {
-    fullName: sessionUser?.full_name ?? "Ahmed Abdellatif",
-    email: sessionUser?.email ?? "",
-    dateOfBirth: "",
-    phone: "+20 100 000 0021",
-    nationality: "Egyptian",
-    countryOfResidence: "Egypt",
-    city: "Alexandria",
-    emergencyContactName: "",
-    emergencyContactPhone: "",
+    fullName: user.full_name,
+    email: user.email,
+    dateOfBirth: user.dateOfBirth ?? "",
+    phone: user.phone ?? "",
+    nationality: user.nationality ?? "",
+    countryOfResidence: user.countryOfResidence ?? "",
+    city: user.city ?? "",
+    emergencyContactName: user.emergencyContactName ?? "",
+    emergencyContactPhone: user.emergencyContactPhone ?? "",
   };
 }
 
-export function savePersonalProfile(profile: PersonalProfile): void {
-  localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+export async function loadPersonalProfile(): Promise<PersonalProfile> {
+  const result = await api.get<BackendUser>("/api/v1/me");
+  return toProfile(result.data);
 }
 
-export function loadTravelDocuments(): TravelDocument[] {
-  const raw = localStorage.getItem(DOCUMENTS_STORAGE_KEY);
-  if (raw) {
-    try {
-      return JSON.parse(raw) as TravelDocument[];
-    } catch {
-      return [];
-    }
+export async function savePersonalProfile(
+  profile: PersonalProfile
+): Promise<void> {
+  await api.patch<BackendUser>("/api/v1/me", {
+    fullName: profile.fullName,
+    phone: profile.phone,
+    dateOfBirth: profile.dateOfBirth || undefined,
+    nationality: profile.nationality,
+    countryOfResidence: profile.countryOfResidence,
+    city: profile.city,
+    emergencyContactName: profile.emergencyContactName,
+    emergencyContactPhone: profile.emergencyContactPhone,
+  });
+}
+
+export async function loadTravelDocuments(): Promise<TravelDocument[]> {
+  const result = await api.get<BackendDocument[]>("/api/v1/me/documents");
+  return result.data.map((doc) => ({
+    id: doc.id,
+    documentType: doc.documentType,
+    documentNumber: doc.documentNumber,
+    issuingCountry: doc.issuingCountry,
+    issueDate: doc.issueDate,
+    expiryDate: doc.expiryDate,
+    isPrimary: doc.isPrimary,
+  }));
+}
+
+export async function addTravelDocument(
+  doc: Omit<TravelDocument, "id" | "isPrimary">
+): Promise<void> {
+  await api.post<BackendDocument>("/api/v1/me/documents", {
+    documentType: doc.documentType,
+    documentNumber: doc.documentNumber,
+    issuingCountry: doc.issuingCountry,
+    issueDate: doc.issueDate,
+    expiryDate: doc.expiryDate,
+    isPrimary: false,
+  });
+}
+
+export async function deleteTravelDocument(id: string): Promise<void> {
+  await api.delete<null>(`/api/v1/me/documents/${id}`);
+}
+
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<string> {
+  const result = await api.post<null>("/api/v1/auth/change-password", {
+    current_password: currentPassword,
+    new_password: newPassword,
+  });
+  return result.message;
+}
+
+interface BackendSession {
+  id: string;
+  deviceName: string;
+  location: string;
+  lastActive: string;
+  isCurrent: boolean;
+}
+
+export async function loadSecurityState(): Promise<AccountSecurityState> {
+  let sessions: ActiveSessionItem[] = [];
+  try {
+    const result = await api.get<BackendSession[]>("/api/v1/me/sessions");
+    sessions = result.data.map((session) => ({
+      id: session.id,
+      deviceName: session.deviceName,
+      location: session.location,
+      lastActive: session.lastActive,
+      isCurrent: session.isCurrent,
+    }));
+  } catch {
+    sessions = [];
   }
-  return [];
-}
-
-export function saveTravelDocuments(docs: readonly TravelDocument[]): void {
-  localStorage.setItem(DOCUMENTS_STORAGE_KEY, JSON.stringify(docs));
-}
-
-export function loadSecurityState(): AccountSecurityState {
-  const raw = localStorage.getItem(SECURITY_STORAGE_KEY);
-  if (raw) {
-    try {
-      return JSON.parse(raw) as AccountSecurityState;
-    } catch {
-      // fall through
-    }
-  }
-
   return {
-    passwordUpdatedLabel: "Last updated recently",
+    passwordUpdatedLabel: "Managed by Keycloak",
     twoFactorEnabled: false,
-    activeSessions: [
-      {
-        id: "sess-1",
-        deviceName: "Linux · Chrome Browser",
-        location: "Alexandria, Egypt",
-        lastActive: "Active now",
-        isCurrent: true,
-      },
-    ],
+    activeSessions: sessions,
   };
-}
-
-export function saveSecurityState(state: AccountSecurityState): void {
-  localStorage.setItem(SECURITY_STORAGE_KEY, JSON.stringify(state));
 }
 
 export function computeProfileCompletion(

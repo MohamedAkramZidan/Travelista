@@ -79,23 +79,34 @@ export const BAGGAGE_OPTIONS: readonly BaggageOption[] = [
   },
 ];
 
+// The seeded catalogue places this flight one week out, so the fallback dates
+// are relative too; otherwise a direct visit to the review page would show a
+// past departure. Only the display fields are approximate - booking posts the
+// real flight id and the backend prices the seats.
+function fallbackTime(offsetDays: number, hour: number): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + offsetDays);
+  date.setUTCHours(hour, 0, 0, 0);
+  return date.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
 export const DEFAULT_CHECKOUT_FLIGHT: FlightOffer = {
-  flight_id: "11111111-1111-4111-8111-111111111104",
+  flight_id: "11111111-1111-4111-8111-111111111101",
   airline: "Turkish Airlines",
-  flight_number: "TK 699",
+  flight_number: "TK 697",
   total_seats: 180,
   origin: "HBE",
   destination: "IST",
   originCity: "Alexandria",
   destinationCity: "Istanbul",
-  departure_time: "2026-12-18T09:40:00Z",
-  arrival_time: "2026-12-18T11:55:00Z",
+  departure_time: fallbackTime(7, 12),
+  arrival_time: fallbackTime(7, 17),
   created_at: "2026-12-01T10:00:00Z",
-  aircraft: "Airbus A321neo",
+  aircraft: "Airbus A321",
   stops: 0,
-  durationLabel: "2h 15m",
-  durationMinutes: 135,
-  pricePerPerson: 210,
+  durationLabel: "5h 00m",
+  durationMinutes: 300,
+  pricePerPerson: 293,
   currency: "USD",
   cabinClass: "Economy",
   baggageLabel: "Personal item included",

@@ -2,7 +2,6 @@ import type { CheckoutStepItem } from "../../../components/layout";
 import { ROUTES } from "../../../router/routes";
 import type { StaySearchQuery } from "../../../types/travel";
 import type { HotelListing } from "../../hotels";
-import { MOCK_HOTELS } from "../../hotels/services/hotelsService";
 import type {
   StayCheckoutDraft,
   StayExtraOption,
@@ -18,7 +17,35 @@ export const STAY_CHECKOUT_STEPS: readonly CheckoutStepItem[] = [
   { stepNumber: 4, label: "Review & pay", to: ROUTES.STAY_CHECKOUT_REVIEW },
 ];
 
-export const DEFAULT_STAY_HOTEL: HotelListing = MOCK_HOTELS[3] ?? MOCK_HOTELS[0];
+// Placeholder used only when the review page is opened without a draft; the
+// booking endpoint rejects it, which is the correct outcome.
+export const DEFAULT_STAY_HOTEL: HotelListing = {
+  hotel_id: "",
+  name: "Select a hotel",
+  street: "",
+  city: "",
+  country: "",
+  neighbourhood: "",
+  starRating: 3,
+  propertyType: "Hotels",
+  reviewScore: 0,
+  reviewLabel: "",
+  reviewCount: 0,
+  imageSrc: "",
+  imageAlt: "",
+  amenities: [],
+  facilities: [],
+  freeCancellation: false,
+  availabilityNote: "",
+  pricePerNight: 0,
+  currency: "USD",
+};
+
+function defaultDate(offsetDays: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  return date.toISOString().slice(0, 10);
+}
 
 function getNightsCount(start: string, end: string | null): number {
   if (!end) return 7;
@@ -32,8 +59,8 @@ export function createInitialStayDraft(
   hotel: HotelListing = DEFAULT_STAY_HOTEL,
   searchState?: StaySearchQuery
 ): StayCheckoutDraft {
-  const checkIn = searchState?.checkIn ?? "2026-12-18";
-  const checkOut = searchState?.checkOut ?? "2026-12-25";
+  const checkIn = searchState?.checkIn ?? defaultDate(7);
+  const checkOut = searchState?.checkOut ?? defaultDate(10);
   const nights = getNightsCount(checkIn, checkOut);
   const adults = searchState?.occupancy.adults ?? 2;
   const children = searchState?.occupancy.children ?? 0;
@@ -43,7 +70,7 @@ export function createInitialStayDraft(
 
   return {
     hotel,
-    roomName: "Deluxe Double Room",
+    roomName: "Deluxe Double",
     checkIn,
     checkOut,
     nights,

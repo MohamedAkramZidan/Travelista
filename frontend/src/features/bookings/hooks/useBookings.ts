@@ -1,49 +1,80 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "../../../router/routes";
-import {
-  MOCK_BOOKINGS,
-  MOCK_PAST_SUMMARIES,
-} from "../services/bookingsService";
+import { cancelBooking, fetchBookings } from "../services/bookingsService";
 import type {
   BookingFilterTab,
   BookingRecord,
+  PastBookingSummary,
 } from "../types/bookings.types";
 
 export function useBookings() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<BookingFilterTab>("upcoming");
+  const [bookings, setBookings] = useState<BookingRecord[]>([]);
+  const [pastSummaries, setPastSummaries] = useState<PastBookingSummary[]>([]);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const loadBookings = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      const result = await fetchBookings();
+      setBookings(result.bookings);
+      setPastSummaries(result.pastSummaries);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Could not load your bookings."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBookings();
+  }, [loadBookings]);
 
   const upcomingBookings = useMemo(
-    () => MOCK_BOOKINGS.filter((b) => b.tab === "upcoming"),
-    []
+    () => bookings.filter((booking) => booking.tab === "upcoming"),
+    [bookings]
   );
 
   const visibleBookings = useMemo(
-    () => MOCK_BOOKINGS.filter((b) => b.tab === activeTab),
-    [activeTab]
+    () => bookings.filter((booking) => booking.tab === activeTab),
+    [bookings, activeTab]
   );
 
   const upcomingFlightCount = upcomingBookings.filter(
-    (b) => b.category === "flight"
+    (booking) => booking.category === "flight"
   ).length;
   const upcomingHotelCount = upcomingBookings.filter(
-    (b) => b.category === "hotel"
+    (booking) => booking.category === "hotel"
   ).length;
 
   function handleViewDocument(booking: BookingRecord) {
-    const docName =
-      booking.category === "flight" ? "E-ticket" : "Hotel voucher";
     setActionNotice(
-      `${docName} for ${booking.reference} will open here once the backend document API is connected.`
+      `The ${booking.category === "flight" ? "e-ticket" : "voucher"} for ${booking.reference} will be available here once document delivery is enabled.`
     );
   }
 
-  function handleManage(booking: BookingRecord) {
-    setActionNotice(
-      `Managing reservation ${booking.reference} (${booking.status}) — full modification & cancellation flows will connect to FastAPI.`
-    );
+  async function handleManage(booking: BookingRecord) {
+    if (booking.tab === "cancelled") {
+      setActionNotice(`Booking ${booking.reference} is already cancelled.`);
+      return;
+    }
+    if (!window.confirm(`Cancel booking ${booking.reference}?`)) return;
+    try {
+      await cancelBooking(booking.id);
+      setActionNotice(`Booking ${booking.reference} was cancelled.`);
+      await loadBookings();
+    } catch (error) {
+      setActionNotice(
+        error instanceof Error ? error.message : "Could not cancel the booking."
+      );
+    }
   }
 
   function handleManageProfile() {
@@ -60,10 +91,12 @@ export function useBookings() {
     activeTab,
     setActiveTab,
     visibleBookings,
+    isLoading,
+    errorMessage,
     upcomingCount: upcomingBookings.length,
     upcomingFlightCount,
     upcomingHotelCount,
-    pastSummaries: MOCK_PAST_SUMMARIES,
+    pastSummaries,
     actionNotice,
     dismissNotice: () => setActionNotice(null),
     handleViewDocument,

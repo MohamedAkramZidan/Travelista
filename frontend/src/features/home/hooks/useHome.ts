@@ -1,13 +1,14 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "../../../router/routes";
 import type { FlightSearchQuery, StaySearchQuery } from "../../../types/travel";
+import { fetchAirports } from "../../flights/services/flightsService";
+import type { Airport } from "../../../types/travel";
 import {
   DEFAULT_FLIGHT_SEARCH_QUERY,
   DEFAULT_STAY_SEARCH_QUERY,
   FEATURED_DESTINATIONS,
   HOME_ASSURANCE_ITEMS,
-  MOCK_AIRPORTS,
 } from "../services/homeService";
 import type { FeaturedDestination, SearchMode } from "../types/home.types";
 
@@ -23,6 +24,13 @@ export function useHome() {
   );
   const [selectedDestination, setSelectedDestination] =
     useState<FeaturedDestination | null>(null);
+  const [airports, setAirports] = useState<Airport[]>([]);
+
+  useEffect(() => {
+    fetchAirports()
+      .then(setAirports)
+      .catch(() => setAirports([]));
+  }, []);
 
   function handleFlightQueryChange<K extends keyof FlightSearchQuery>(
     field: K,
@@ -103,7 +111,7 @@ export function useHome() {
   }
 
   return {
-    airports: MOCK_AIRPORTS,
+    airports,
     destinations: FEATURED_DESTINATIONS,
     assuranceItems: HOME_ASSURANCE_ITEMS,
     mode,

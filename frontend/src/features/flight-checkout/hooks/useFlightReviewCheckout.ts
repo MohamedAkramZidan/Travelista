@@ -5,6 +5,7 @@ import type {
   PaymentCardDetails,
   PaymentMethodType,
 } from "../../../components/ui";
+import { submitFlightBooking } from "../../../lib/checkout";
 import { ROUTES } from "../../../router/routes";
 import {
   calculateBookingOptionsTotal,
@@ -41,6 +42,8 @@ export function useFlightReviewCheckout() {
     useState<PaymentCardDetails>(INITIAL_CARD_DETAILS);
   const [bookingResult, setBookingResult] =
     useState<BookingResultState | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   function handleChangeCardField<K extends keyof PaymentCardDetails>(
     field: K,
@@ -92,8 +95,33 @@ export function useFlightReviewCheckout() {
     return allSeats.map((s) => s.seat_number).join(", ");
   }, [draft.seatSelections]);
 
-  function handlePaySecurely() {
-    setBookingResult({ status: "success", referenceCode: "TRV-8K2M9P" });
+  async function handlePaySecurely() {
+    setIsProcessing(true);
+    setSubmitError(null);
+    try {
+      const traveler = draft.travelers[0];
+      const seat = draft.seatSelections?.outbound?.[0];
+      const submission = await submitFlightBooking({
+        flightId: draft.flight.flight_id,
+        seatId: seat?.flight_seat_id,
+        seatNumber: seat?.seat_number,
+        passenger: {
+          fullName: `${traveler?.firstName ?? ""} ${traveler?.lastName ?? ""}`.trim() || "Traveler",
+          dateOfBirth: traveler?.dateOfBirth || "1990-01-01",
+          nationality: traveler?.nationality,
+          documentType: traveler?.documentType,
+          documentNumber: traveler?.documentNumber,
+        },
+      });
+      setBookingResult({ status: "success", referenceCode: submission.reference });
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : "The booking could not be completed."
+      );
+      setBookingResult({ status: "error" });
+    } finally {
+      setIsProcessing(false);
+    }
   }
 
   function handlePreviewError() {
@@ -123,6 +151,8 @@ export function useFlightReviewCheckout() {
     paymentMethod,
     cardDetails,
     bookingResult,
+    isProcessing,
+    submitError,
     extrasTotal,
     fareLabel,
     baggageLabel,
