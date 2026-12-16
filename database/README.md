@@ -23,9 +23,14 @@ The application schema lives in `migrations/` as ordered, immutable migrations.
 
 ## Applying
 
-This repository no longer ships a migration runner. Apply the files in order with
-whatever client you use:
+`make crdb-up` starts the local cluster and applies every file in order through
+the `crdb-init` compose job. To apply them by hand:
 
 ```bash
-cockroach sql --url "$DATABASE_URL" -f database/migrations/0001_init.sql
+for file in database/migrations/*.sql; do
+  cockroach sql --url "$DATABASE_URL" -f "$file"
+done
 ```
+
+The files are idempotent where possible (`IF NOT EXISTS`, `ON CONFLICT DO
+NOTHING`), so a partially applied schema can be repaired by re-running them.
