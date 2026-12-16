@@ -57,7 +57,9 @@ livenessProbe:
 networkPolicy:
   enabled: true
   allowExternal: false
-  allowExternalEgress: false
+  # kindnet in this Minikube cluster blocks DNS/PostgreSQL when egress is
+  # restricted to port-only rules; keep ingress restricted to Traefik + API.
+  allowExternalEgress: true
   addExternalClientAccess: false
   ingressNSMatchLabels:
     kubernetes.io/metadata.name: traefik
