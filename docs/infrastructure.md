@@ -1,9 +1,10 @@
 # Travelsta Infrastructure
 
 This document describes the local Minikube infrastructure for Traefik,
-PostgreSQL, and Keycloak.
+PostgreSQL, Keycloak, and CockroachDB.
 
-Keycloak always uses PostgreSQL for persistence.
+Keycloak always uses PostgreSQL for persistence. CockroachDB is an opt-in
+workload for the application backend and is kept separate from `deploy-all`.
 
 The local stack is **HTTP only**. There is no TLS, no HTTPS, no certificate
 management, and the Traefik `websecure` entry point is disabled.
@@ -15,20 +16,30 @@ management, and the Traefik `websecure` entry point is disabled.
 | Traefik | HTTP entry point on port 80 and Ingress routing. |
 | PostgreSQL | Dedicated Keycloak database. Internal ClusterIP only. |
 | Keycloak | Identity and access management, backed by PostgreSQL. |
+| CockroachDB Operator | Opt-in operator for the CockroachDB cluster in namespace `cockroachdb`. |
+| CockroachDB | Application database, two nodes in namespace `travelista`, Service `travelista-crdb`. |
+| Frontend | Static React bundle in nginx, served at `http://travelista.local/`. |
+| Backend (API) | Go Fiber API, routed at `http://travelista.local/api` on the same host. |
 
 ## Repository layout
 
 ```text
 deploy/kubernetes/
 ├── helm/
+│   ├── cockroachdb/
+│   │   ├── cockroachdb-chart/          # CockroachDB cluster chart + values-local.yaml
+│   │   └── cockroachdb-operator-chart/ # CockroachDB Operator chart + values-local.yaml
 │   ├── keycloak/          # Keycloak chart + values-local.yaml
 │   ├── postgresql/        # PostgreSQL chart + values-local.yaml
 │   └── traefik/           # Traefik chart, CRDs, + values-local.yaml
 ├── resources/
-│   ├── ingress/           # HTTP Ingress resources (Traefik dashboard)
-│   ├── namespaces/        # infra and traefik namespaces
-│   └── secrets/           # Secret examples only
-└── scripts/               # Secret generation and offline validation
+│   ├── ingress/           # HTTP Ingress resources (Traefik dashboard, travelista)
+│   ├── namespaces/        # infra, traefik, cockroachdb and travelista namespaces
+│   └── secrets/           # Safe *.example.yaml Secret templates only
+├── k8s/
+│   ├── frontend/          # Frontend plain Deployment and Service
+│   └── backend/           # Backend plain ConfigMap, Deployment, Service, Ingress
+└── scripts/               # Secret synchronisation and offline validation
 
 docs/infrastructure.md
 Makefile
@@ -41,19 +52,36 @@ Makefile
 | Traefik | `traefik` | `traefik` | `43.1.0` | `3.8.0` |
 | PostgreSQL | `infra` | `postgresql` | `18.12.32` | `18.7.0` |
 | Keycloak | `infra` | `keycloak` | `25.2.0` | `26.3.3` |
+| CockroachDB Operator | `cockroachdb` | `cockroachdb-operator` | `1.2.0` | `1.2.0` |
+| CockroachDB | `travelista` | `cockroachdb` | `26.4.3` | `26.4.2` |
+
+The frontend and the API are not part of the infrastructure release:
+
+- Frontend: plain Kubernetes manifests in `deploy/kubernetes/k8s/frontend/`
+  (namespace `travelista`, host `travelista.local`, path `/`). The Ingress is
+  `deploy/kubernetes/resources/ingress/travelista-ingress.yaml`.
+- API: plain Kubernetes manifests in `deploy/kubernetes/k8s/backend/` (same
+  namespace and host, path `/api`). It consumes the existing Secret
+  `travelista-backend-secret` and stays unready until CockroachDB is added to
+  the cluster with the `travelista` database and the schema from
+  `database/migrations/*.sql`. See `deploy/kubernetes/k8s/backend/README.md`.
 
 The namespaces are created from
-`deploy/kubernetes/resources/namespaces/infra.yaml` and
-`deploy/kubernetes/resources/namespaces/traefik.yaml`.
+`deploy/kubernetes/resources/namespaces/infra.yaml`,
+`deploy/kubernetes/resources/namespaces/traefik.yaml`,
+`deploy/kubernetes/resources/namespaces/cockroachdb.yaml`, and
+`deploy/kubernetes/resources/namespaces/travelista.yaml` (`travelista`).
 
 ## Deployment order
 
 1. Validate local tools and configuration (`make infra-check`).
-2. Create namespaces.
-3. Synchronise the PostgreSQL and Keycloak Secrets from Ansible Vault.
+2. Create namespaces (`make infra-namespaces`).
+3. Synchronise the PostgreSQL and Keycloak Secrets from environment variables
+   (`make infra-secrets`).
 4. Install Traefik CRDs.
 5. Pre-flight the Traefik release identity and IngressClass ownership.
-6. Deploy or upgrade Traefik.
+6. Deploy or upgrade Traefik (`make traefik-dashboard-deploy` applies the
+   standalone dashboard Ingress).
 7. Deploy or upgrade PostgreSQL.
 8. Deploy or upgrade Keycloak.
 9. Verify the result.
@@ -61,77 +89,125 @@ The namespaces are created from
 `make deploy-all` runs those steps in order and is safe to repeat: every step is
 `helm upgrade --install` with a pinned namespace, `kubectl apply` of idempotent
 manifests, or a read-only check. `make infra-deploy` is kept as an alias.
+CockroachDB is intentionally not part of `deploy-all`.
+
+## CockroachDB deployment (opt-in)
+
+CockroachDB uses the CockroachDB Operator chart in namespace `cockroachdb` and
+the cluster chart in namespace `travelista`. The local values keep TLS disabled,
+configure two nodes in region `us-east1`, and expose the SQL Service as
+`travelista-crdb` (matching the backend DSN
+`postgresql://root@travelista-crdb.travelista.svc.cluster.local:26257/travelista?sslmode=disable`).
+`postInitSQL` is not used because it requires TLS; the database and migrations
+are applied explicitly after the cluster is Ready.
+
+Deployment order:
+
+1. Apply namespaces: `make infra-namespaces` (creates `cockroachdb` and
+   `travelista`, among others).
+2. Install the Operator in `cockroachdb`: `make cockroachdb-operator-deploy`.
+3. Wait for the Operator and its CRDs: `make cockroachdb-operator-wait`.
+4. Install the CockroachDB cluster in `travelista`: `make cockroachdb-deploy`.
+5. Wait for the CockroachDB pods and SQL endpoint: `make cockroachdb-wait`.
+6. Create the `travelista` database and apply migrations `0001..0003`:
+   `make cockroachdb-init`.
+7. Create the backend Secret and deploy/restart the API:
+   `make backend-deploy` (or `make backend-secret` then
+   `kubectl -n travelista rollout restart deploy/travelista-api`).
+
+`make cockroachdb-init` uses documented `kubectl exec` commands against a
+CockroachDB pod: it runs `cockroach sql --insecure --host=127.0.0.1:26257 -e
+"CREATE DATABASE IF NOT EXISTS travelista"` and then pipes
+`database/migrations/0001_*.sql`, `0002_*.sql`, and `0003_*.sql` into
+`cockroach sql --database=travelista`. No Kubernetes Job is created.
 
 ## Required tools
 
 - `make`
-- `ansible-core` (secret synchronisation)
 - `helm` 4.x
 - `kubectl`
 - `minikube`
 - `python3` with `PyYAML`
+- `ansible-core` only for the optional legacy `ansible-*` targets
 
 ## Configuration
 
-Copy the example environment file and replace every placeholder:
+Copy the example environment files and replace every placeholder:
 
 ```bash
-cp deploy/kubernetes/.env.example deploy/kubernetes/.env
+cp .env.example .env                                   # secret env vars (Git-ignored)
+cp deploy/kubernetes/.env.example deploy/kubernetes/.env  # optional Makefile overrides (Git-ignored)
 ```
 
-The real `deploy/kubernetes/.env` is Git-ignored.
+Both real `.env` files are Git-ignored. The process environment takes precedence
+over the ignored root `.env` when syncing Secrets.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `INFRA_NAMESPACE` | `infra` | Namespace for PostgreSQL, Keycloak, and their Secrets. |
-| `TRAEFIK_NAMESPACE` | `traefik` | Namespace for Traefik. |
+| `TRAVELISTA_NAMESPACE` | `travelista` | Namespace for the backend and its Secret. |
+| `CRDB_OPERATOR_NAMESPACE` | `cockroachdb` | Namespace for the CockroachDB Operator. |
+| `CRDB_NAMESPACE` | `travelista` | Namespace for the CockroachDB cluster and SQL Service. |
 | `INFRA_CONTEXT` | `minikube` | Expected kubectl context. |
 | `TRAEFIK_RELEASE` | `traefik` | Traefik Helm release name. |
 | `POSTGRES_RELEASE` | `postgresql` | PostgreSQL Helm release name. |
 | `KEYCLOAK_RELEASE` | `keycloak` | Keycloak Helm release name. |
+| `CRDB_OPERATOR_RELEASE` | `cockroachdb-operator` | CockroachDB Operator Helm release name. |
+| `CRDB_RELEASE` | `cockroachdb` | CockroachDB cluster Helm release name. |
 
-Infrastructure passwords are **not** part of this file. They live in Ansible
-Vault; see [Secrets](#secrets).
+Secret environment variables are listed in [Secrets](#secrets).
 
 ## Secrets
 
-Ansible Vault is the single source of truth for every infrastructure password.
-No password is stored in a Helm values file, a tracked YAML file, a script, or a
-command line.
+Environment variables are the source of truth for every Secret. Real secret
+values are **not** stored in Helm values files, tracked YAML manifests, scripts,
+the Makefile, or documentation. Keep only the safe `*.example.yaml` templates in
+`deploy/kubernetes/resources/secrets/`.
 
-| Vault file | Variable | Used by |
+Required environment variables (placeholders only in `.env.example`):
+
+| Environment variable | Secret / key | Used by |
 | --- | --- | --- |
-| `ansible/vault/database.yml` | `postgres_admin_password` | `postgresql-secret` key `postgres-password`; the PostgreSQL Ansible role |
-| `ansible/vault/database.yml` | `keycloak_db_password` | `postgresql-secret` key `password`; the Keycloak database user |
-| `ansible/vault/keycloak.yml` | `keycloak_admin_password` | `keycloak-admin-secret` key `admin-password`; Keycloak bootstrap admin |
-| `ansible/vault/keycloak.yml` | `keycloak_system_admin_password` | the realm-level `sys_admin` account |
+| `POSTGRES_PASSWORD` | `postgresql-secret` / `postgres-password` | PostgreSQL admin user |
+| `KEYCLOAK_DB_PASSWORD` | `postgresql-secret` / `password` | Keycloak PostgreSQL user |
+| `KEYCLOAK_ADMIN_PASSWORD` | `keycloak-admin-secret` / `admin-password`, `travelista-backend-secret` / `KEYCLOAK_ADMIN_PASSWORD` | Keycloak bootstrap admin and backend admin API |
+| `KEYCLOAK_CLIENT_SECRET` | `travelista-backend-secret` / `KEYCLOAK_CLIENT_SECRET` | Backend OIDC client authentication |
+| `PAYMENT_WEBHOOK_SECRET` | `travelista-backend-secret` / `PAYMENT_WEBHOOK_SECRET` | Payment webhook signature verification |
+| `K8S_API_DATABASE_URL` | `travelista-backend-secret` / `DATABASE_URL` | Backend CockroachDB DSN |
+| `KEYCLOAK_ADMIN_CLIENT_SECRET` | `travelista-backend-secret` / `KEYCLOAK_ADMIN_CLIENT_SECRET` (optional; synced when set) | Admin client authentication when `KEYCLOAK_ADMIN_MODE=service_account` |
 
-`make infra-secrets` loads those files and applies two Secrets:
+Secret names and keys are preserved exactly for `envFrom.secretRef` and the
+Helm `existingSecret` references:
 
 | Secret | Namespace | Keys | Consumed by |
 | --- | --- | --- | --- |
 | `postgresql-secret` | `infra` | `postgres-password`, `password` | PostgreSQL chart (`auth.existingSecret`) and Keycloak (`externalDatabase.existingSecret`) |
 | `keycloak-admin-secret` | `infra` | `admin-password` | Keycloak chart (`auth.existingSecret`) |
+| `travelista-backend-secret` | `travelista` | `DATABASE_URL`, `KEYCLOAK_CLIENT_SECRET`, `KEYCLOAK_ADMIN_PASSWORD`, `PAYMENT_WEBHOOK_SECRET` | Backend Deployment `envFrom.secretRef` |
 
-The role behind it (`ansible/roles/k8s_secrets`) is declarative:
-
-- absent Secrets are created;
-- identical Secrets are left untouched (`changed=0`, no new revision);
-- a Secret whose stored value differs from Vault is **not** overwritten by
-  default, because the running pods still use the stored password. The run stops
-  with the affected Secret names and the deliberate opt-in
-  (`-e k8s_secrets_allow_password_change=true`);
-- after applying, it reads both Secrets back and compares the stored base64
-  payloads with the Vault values, so a match is verified without printing
-  anything;
-- it never deletes a Secret, PVC, namespace, database, or Helm release.
-
-Run it with:
+Sync the Secrets safely from environment variables:
 
 ```bash
-make infra-secrets                       # uses ansible/.vault_pass when present
-cd ansible && ansible-playbook playbooks/k8s_secrets.yml --ask-vault-pass
+make infra-secrets    # postgresql-secret + keycloak-admin-secret (infra)
+make backend-secret   # travelista-backend-secret (travelista)
+make k8s-secrets      # all three Secrets
 ```
+
+The Makefile targets call `deploy/kubernetes/scripts/sync-secrets.sh`. The script:
+
+- validates that every required environment variable is set (non-empty) before
+  running `kubectl`, listing only missing variable names and exiting non-zero;
+- loads the ignored repository root `.env` only for variables not already set
+  in the process environment;
+- uses `kubectl create secret generic ... --from-literal=... --dry-run=client -o
+  yaml | kubectl apply -f -` so values are never printed or written to tracked
+  files;
+- does not log secret values or include them in error messages.
+
+`make backend-deploy` depends on `make backend-secret`, and `make deploy-all`
+uses `make infra-secrets`. The Ansible role/playbook remain available as an
+optional legacy path, but the Makefile deployment workflow uses environment
+variables.
 
 After Keycloak is configured, the Keycloak role also refreshes the repository
 root `.env` (mode `0600`, `delegate_to: localhost`) with `KEYCLOAK_URL`,
@@ -150,9 +226,23 @@ the LoadBalancer. Map the hostname to the Traefik external IP:
 kubectl get service traefik -n traefik
 # Add the EXTERNAL-IP to /etc/hosts:
 # <external-ip> keycloak.local
+# <external-ip> traefik.local
+# <external-ip> travelista.local
 ```
 
-Then open `http://keycloak.local`.
+Then open `http://keycloak.local` or the frontend at `http://travelista.local`.
+
+The Traefik dashboard is a plain HTTP Ingress resource in
+`deploy/kubernetes/resources/ingress/traefik-dashboard.yml`, routing
+`http://traefik.local/dashboard` and `http://traefik.local/api` to the `traefik`
+Service on port `8080`. It is the single source of truth for dashboard routing;
+the Helm chart's `ingressRoute.dashboard` is intentionally disabled. Apply it
+with:
+
+```bash
+make traefik-dashboard-deploy
+# or: kubectl apply -f deploy/kubernetes/resources/ingress/traefik-dashboard.yml
+```
 
 No certificate is installed or trusted anywhere: the whole local stack speaks
 plain HTTP by design.
@@ -162,19 +252,31 @@ plain HTTP by design.
 | Target | Purpose |
 | --- | --- |
 | `make help` | Show available targets. |
-| `make deploy-all` | Install or upgrade the whole stack; safe to repeat. |
+| `make deploy-all` | Install or upgrade Traefik, PostgreSQL, and Keycloak (not CockroachDB); safe to repeat. |
 | `make infra-check` | Validate tools, files, and the kubectl context. |
-| `make infra-namespaces` | Create the `infra` and `traefik` namespaces. |
-| `make infra-secrets` | Create/update PostgreSQL and Keycloak Secrets. |
+| `make infra-namespaces` | Create the `infra`, `traefik`, `cockroachdb`, and `travelista` namespaces. |
+| `make infra-secrets` | Create/update PostgreSQL and Keycloak Secrets from env vars. |
+| `make backend-secret` | Create/update `travelista-backend-secret` from env vars. |
+| `make k8s-secrets` | Create/update all three Secrets from env vars. |
 | `make infra-preflight` | Read-only cluster checks before deploying. |
 | `make infra-verify` | Read-only checks after deploying. |
 | `make traefik-crds` | Apply the Traefik CRDs. |
 | `make traefik-deploy` | Deploy or upgrade Traefik (pre-flight included). |
+| `make traefik-dashboard-deploy` | Apply the HTTP Traefik dashboard Ingress. |
 | `make postgres-deploy` | Deploy or upgrade PostgreSQL. |
 | `make keycloak-deploy` | Deploy or upgrade Keycloak. |
-| `make infra-deploy` | Deploy the complete stack in dependency order. |
+| `make cockroachdb-operator-deploy` | Install/upgrade the CockroachDB Operator in `cockroachdb`. |
+| `make cockroachdb-operator-wait` | Wait for the Operator deployment and CockroachDB CRDs. |
+| `make cockroachdb-deploy` | Install/upgrade the CockroachDB cluster in `travelista`. |
+| `make cockroachdb-wait` | Wait for CockroachDB pods and SQL readiness. |
+| `make cockroachdb-init` | Create the `travelista` database and apply migrations `0001..0003`. |
+| `make infra-deploy` | Deploy the complete infrastructure stack in dependency order. |
 | `make infra-status` | Show namespaces, pods, services, PVCs, ingresses, and releases. |
 | `make infra-validate` | Run offline Helm/YAML validation. |
+| `make frontend-image` | Build the frontend image inside the Minikube node. |
+| `make frontend-deploy` | Build and deploy the frontend (HTTP only). |
+| `make backend-image` | Build the API image inside the Minikube node. |
+| `make backend-deploy` | Build, sync the backend Secret from env vars, and deploy the API. |
 | `make ansible-lint` | Lint the Ansible roles and playbooks. |
 | `make ansible-syntax` | Syntax-check the playbooks; needs `ansible/.vault_pass`. |
 | `make infra-cleanup` | Uninstall releases; requires `CONFIRM=yes`. |
@@ -236,10 +338,13 @@ lifecycle is not ours.
 make infra-validate
 ```
 
-This runs `helm lint`, `helm template`, YAML parsing, and targeted checks. It
+This runs `helm lint`, `helm template`, YAML parsing, and targeted checks for
+Traefik, PostgreSQL, Keycloak, the CockroachDB Operator, and CockroachDB. It
 never calls `kubectl apply`, `helm install`, or `helm upgrade`. The checks
 enforce HTTP-only routing, internal ClusterIP workloads for PostgreSQL and
-Keycloak, the expected namespace set, and valid standalone manifests.
+Keycloak, the two-node CockroachDB rendering and `travelista-crdb` Service, the
+Keycloak NetworkPolicy rule allowing the backend, the dashboard Ingress,
+safe Secret examples, and valid standalone manifests.
 
 Cluster-side checks are separate and read-only:
 
@@ -253,9 +358,9 @@ make ansible-syntax    # ansible-playbook --syntax-check, needs ansible/.vault_p
 ## Automation scope
 
 The Makefile and this document describe the local Kubernetes deployment. The
-Ansible files under `ansible/` provision the PostgreSQL database and Keycloak
-realm used by this stack; see `ansible/README.md`. They are not invoked by the
-local infrastructure targets.
+Ansible files under `ansible/` remain available as an optional legacy path for
+provisioning and Vault-backed Secret sync; see `ansible/README.md`. They are
+not invoked by the local infrastructure or secret targets.
 
 ## Local versus production
 

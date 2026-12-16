@@ -1,5 +1,6 @@
 CREATE DATABASE travel_booking;
-USE travel_booking;
+
+-- Connect to travel_booking before running the remaining statements.
 
 -- Enums
 CREATE TYPE order_status AS ENUM (
@@ -21,16 +22,17 @@ CREATE TYPE idempotency_status AS ENUM (
 -- Users
 CREATE TABLE users (
   id UUID PRIMARY KEY,
+  keycloak_user_id UUID NOT NULL UNIQUE,
   full_name STRING NOT NULL,
   email STRING NOT NULL,
   email_verified_at TIMESTAMPTZ,
-  password_hash STRING NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   deleted_at TIMESTAMPTZ
 );
 
-CREATE UNIQUE INDEX users_email_lower_uq ON users (lower(email));
+CREATE UNIQUE INDEX users_email_lower_uq
+  ON users (lower(email));
 
 -- Orders
 CREATE TABLE orders (
@@ -66,9 +68,11 @@ CREATE TABLE payments (
 
 CREATE UNIQUE INDEX payments_provider_payment_uq
   ON payments (provider, provider_payment_id);
+
 CREATE INDEX payments_order_id_idx ON payments (order_id);
 CREATE INDEX payments_user_id_idx ON payments (user_id);
 CREATE INDEX payments_status_created_at_idx ON payments (status, created_at);
+
 CREATE UNIQUE INDEX payments_one_paid_per_order_uq
   ON payments (order_id) WHERE status = 'paid';
 
@@ -131,6 +135,7 @@ CREATE TABLE flights (
 
 CREATE INDEX flights_route_departure_idx
   ON flights (origin, destination, departure_time);
+
 CREATE INDEX flights_origin_idx ON flights (origin);
 CREATE INDEX flights_destination_idx ON flights (destination);
 
@@ -174,6 +179,7 @@ CREATE TABLE flight_bookings (
 
 CREATE INDEX flight_bookings_order_id_idx ON flight_bookings (order_id);
 CREATE INDEX flight_bookings_passenger_id_idx ON flight_bookings (passenger_id);
+
 CREATE UNIQUE INDEX flight_bookings_active_seat_uq
   ON flight_bookings (flight_seat_id)
   WHERE status IN ('held', 'confirmed');
@@ -197,7 +203,7 @@ CREATE TABLE rooms (
   room_type STRING,
   capacity INT NOT NULL CHECK (capacity > 0),
   price_per_night DECIMAL(12,2) NOT NULL CHECK (price_per_night >= 0),
-  total_rooms INT NOT NULL,
+  total_rooms INT NOT NULL CHECK (total_rooms >= 0),
   currency CHAR(3) NOT NULL,
   UNIQUE (hotel_id, name)
 );
@@ -210,8 +216,8 @@ CREATE TABLE room_bookings (
   status booking_status NOT NULL DEFAULT 'held',
   start_date DATE NOT NULL,
   end_date DATE NOT NULL,
-  guests INT NOT NULL,
-  total_price DECIMAL(12,2) NOT NULL,
+  guests INT NOT NULL CHECK (guests > 0),
+  total_price DECIMAL(12,2) NOT NULL CHECK (total_price >= 0),
   currency CHAR(3) NOT NULL,
   expires_at TIMESTAMPTZ,
   cancelled_at TIMESTAMPTZ,
