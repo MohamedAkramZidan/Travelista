@@ -1,6 +1,7 @@
 ---
 # Synchronise the Kubernetes Secrets used by the Helm releases from Ansible
-# Vault. Ansible Vault is the only place these passwords are defined.
+# Vault. The repository root .env is the reference for the shared passwords;
+# the Vault files mirror it and are the only input of this role.
 #
 # The role never deletes anything, never touches PVCs, and refuses to overwrite
 # an existing Secret with different values unless k8s_secrets_allow_password_change

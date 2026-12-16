@@ -111,8 +111,13 @@ The role does not rotate or print generated client secrets.
 
 ## Ansible Vault
 
-The two encrypted files in `vault/` are **Ansible Vault** files and are the
-single source of truth for every infrastructure password. They are Git-ignored.
+The two encrypted files in `vault/` are **Ansible Vault** files. They mirror the
+shared infrastructure passwords defined in the repository root `.env` (the
+reference) and are Git-ignored.
+
+When a shared password changes, update the root `.env` first, then copy the same
+value into Vault with `ansible-vault edit`, so the Vault mirror and the Kubernetes
+Secrets never drift from the runtime configuration.
 
 | Variable | File | Purpose |
 | --- | --- | --- |
