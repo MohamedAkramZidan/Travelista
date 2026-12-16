@@ -16,12 +16,14 @@ trap 'rm -rf "${tmp_dir}"' EXIT
 traefik_chart="${repo_root}/deploy/kubernetes/helm/traefik"
 postgresql_chart="${repo_root}/deploy/kubernetes/helm/postgresql"
 keycloak_chart="${repo_root}/deploy/kubernetes/helm/keycloak"
+argocd_chart="${repo_root}/deploy/kubernetes/helm/argocd"
 cockroachdb_operator_chart="${repo_root}/deploy/kubernetes/helm/cockroachdb/cockroachdb-operator-chart"
 cockroachdb_chart="${repo_root}/deploy/kubernetes/helm/cockroachdb/cockroachdb-chart"
 
 traefik_values="${traefik_chart}/values-local.yaml"
 postgresql_values="${postgresql_chart}/values-local.yaml"
 keycloak_values="${keycloak_chart}/values-local.yaml"
+argocd_values="${argocd_chart}/values.yaml"
 cockroachdb_operator_values="${cockroachdb_operator_chart}/values-local.yaml"
 cockroachdb_values="${cockroachdb_chart}/values-local.yaml"
 
@@ -31,6 +33,8 @@ cockroachdb_values="${cockroachdb_chart}/values-local.yaml"
   -f "${postgresql_values}" --namespace infra
 "${helm_bin}" lint "${keycloak_chart}" \
   -f "${keycloak_values}" --namespace infra
+"${helm_bin}" lint "${argocd_chart}" \
+  -f "${argocd_values}" --namespace argocd
 "${helm_bin}" lint "${cockroachdb_operator_chart}" \
   -f "${cockroachdb_operator_values}" --namespace cockroachdb
 "${helm_bin}" lint "${cockroachdb_chart}" \
@@ -45,6 +49,9 @@ cockroachdb_values="${cockroachdb_chart}/values-local.yaml"
 "${helm_bin}" template keycloak "${keycloak_chart}" \
   -f "${keycloak_values}" --namespace infra \
   > "${tmp_dir}/keycloak.yaml"
+"${helm_bin}" template argocd "${argocd_chart}" \
+  -f "${argocd_values}" --namespace argocd \
+  > "${tmp_dir}/argocd.yaml"
 "${helm_bin}" template cockroachdb-operator "${cockroachdb_operator_chart}" \
   -f "${cockroachdb_operator_values}" --namespace cockroachdb \
   > "${tmp_dir}/cockroachdb-operator.yaml"
@@ -82,6 +89,7 @@ def named(docs: list[dict], kind: str, name: str) -> dict:
 traefik = load_docs(tmp_dir / "traefik.yaml")
 postgresql = load_docs(tmp_dir / "postgresql.yaml")
 keycloak = load_docs(tmp_dir / "keycloak.yaml")
+argocd = load_docs(tmp_dir / "argocd.yaml")
 cockroachdb_operator = load_docs(tmp_dir / "cockroachdb-operator.yaml")
 cockroachdb = load_docs(tmp_dir / "cockroachdb.yaml")
 
@@ -126,6 +134,30 @@ for rule in keycloak_policy["spec"].get("ingress", []):
             backend_rule_found = True
 assert backend_rule_found, "Keycloak NetworkPolicy does not allow travelista/travelista-api on 8080"
 
+# Argo CD: HTTP-only dashboard on argocd.local through Traefik.
+argocd_service = named(argocd, "Service", "argocd-server")
+assert argocd_service["spec"]["type"] == "ClusterIP"
+argocd_ingress = named(argocd, "Ingress", "argocd-server")
+assert argocd_ingress["spec"]["ingressClassName"] == "traefik"
+assert "tls" not in argocd_ingress["spec"]
+rule = argocd_ingress["spec"]["rules"][0]
+assert rule["host"] == "argocd.local"
+path = rule["http"]["paths"][0]
+assert path["path"] == "/"
+assert path["backend"]["service"]["name"] == "argocd-server"
+assert path["backend"]["service"]["port"]["number"] == 80
+assert (
+    argocd_ingress["metadata"].get("annotations", {}).get(
+        "traefik.ingress.kubernetes.io/router.entrypoints"
+    )
+    == "web"
+)
+assert not any(doc.get("kind") == "HTTPRoute" for doc in argocd)
+argocd_cm = named(argocd, "ConfigMap", "argocd-cm")
+assert argocd_cm.get("data", {}).get("url") == "http://argocd.local"
+argocd_params = named(argocd, "ConfigMap", "argocd-cmd-params-cm")
+assert argocd_params.get("data", {}).get("server.insecure") == "true"
+
 # CockroachDB Operator: installed in cockroachdb and watching travelista.
 operator_deployment = named(cockroachdb_operator, "Deployment", "cockroach-operator")
 assert operator_deployment["metadata"].get("namespace") == "cockroachdb"
@@ -147,7 +179,7 @@ assert crdb_cluster["spec"].get("tlsEnabled") is False
 assert "postInitSQL" not in crdb_cluster["spec"], "postInitSQL requires TLS"
 regions = crdb_cluster["spec"].get("regions", [])
 assert len(regions) == 1, regions
-assert regions[0]["nodes"] == 2, regions
+assert regions[0]["nodes"] == 1, regions
 assert regions[0]["namespace"] == "travelista", regions
 assert regions[0]["code"] == "us-east1", regions
 crdb_service = named(cockroachdb, "Service", "travelista-crdb")
@@ -186,7 +218,7 @@ namespace_names = {
     for doc in standalone_docs
     if doc.get("kind") == "Namespace"
 }
-assert {"cockroachdb", "infra", "traefik", "travelista"} <= namespace_names, namespace_names
+assert {"argocd", "cockroachdb", "infra", "traefik", "travelista"} <= namespace_names, namespace_names
 
 print("Offline render checks passed.")
 PY

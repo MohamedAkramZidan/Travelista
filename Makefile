@@ -12,6 +12,8 @@ TRAEFIK_MANAGE_INGRESS_CLASS ?= true
 
 POSTGRES_RELEASE ?= postgresql
 KEYCLOAK_RELEASE ?= keycloak
+ARGOCD_RELEASE ?= argocd
+ARGOCD_NAMESPACE ?= argocd
 TRAVELISTA_NAMESPACE ?= travelista
 CRDB_OPERATOR_RELEASE ?= cockroachdb-operator
 CRDB_OPERATOR_NAMESPACE ?= cockroachdb
@@ -24,12 +26,14 @@ KUBECTL ?= kubectl
 TRAEFIK_CHART := deploy/kubernetes/helm/traefik
 POSTGRES_CHART := deploy/kubernetes/helm/postgresql
 KEYCLOAK_CHART := deploy/kubernetes/helm/keycloak
+ARGOCD_CHART := deploy/kubernetes/helm/argocd
 CRDB_OPERATOR_CHART := deploy/kubernetes/helm/cockroachdb/cockroachdb-operator-chart
 CRDB_CHART := deploy/kubernetes/helm/cockroachdb/cockroachdb-chart
 
 TRAEFIK_VALUES := $(TRAEFIK_CHART)/values-local.yaml
 POSTGRES_VALUES := $(POSTGRES_CHART)/values-local.yaml
 KEYCLOAK_VALUES := $(KEYCLOAK_CHART)/values-local.yaml
+ARGOCD_VALUES := $(ARGOCD_CHART)/values.yaml
 CRDB_OPERATOR_VALUES := $(CRDB_OPERATOR_CHART)/values-local.yaml
 CRDB_VALUES := $(CRDB_CHART)/values-local.yaml
 
@@ -65,6 +69,7 @@ FRONTEND_API_BASE_URL ?=
 	infra-check infra-namespaces infra-secrets k8s-secrets backend-secret infra-preflight infra-verify \
 	traefik-preflight traefik-crds traefik-deploy traefik-dashboard-deploy \
 	postgres-deploy keycloak-deploy \
+	argocd-deploy argocd-application-deploy \
 	cockroachdb-operator-deploy cockroachdb-operator-wait cockroachdb-deploy cockroachdb-wait cockroachdb-init \
 	infra-status infra-validate infra-cleanup ansible-lint ansible-syntax
 
@@ -102,6 +107,8 @@ help: ## Show available targets
 	@echo "  make traefik-dashboard-deploy  Apply the HTTP Traefik dashboard Ingress"
 	@echo "  make postgres-deploy   Deploy or upgrade PostgreSQL"
 	@echo "  make keycloak-deploy   Deploy or upgrade Keycloak"
+	@echo "  make argocd-deploy     Deploy or upgrade Argo CD (HTTP-only via Traefik)"
+	@echo "  make argocd-application-deploy  Apply the Travelista Argo CD Application (main branch)"
 	@echo "  make cockroachdb-operator-deploy  Install/upgrade the CockroachDB Operator (namespace cockroachdb)"
 	@echo "  make cockroachdb-operator-wait    Wait for the Operator and CockroachDB CRDs"
 	@echo "  make cockroachdb-deploy           Install/upgrade the CockroachDB cluster (namespace travelista)"
@@ -214,6 +221,7 @@ infra-check: ## Validate required local tools and configuration
 	@test -f $(TRAEFIK_VALUES) || { echo "ERROR: missing $(TRAEFIK_VALUES)"; exit 1; }
 	@test -f $(POSTGRES_VALUES) || { echo "ERROR: missing $(POSTGRES_VALUES)"; exit 1; }
 	@test -f $(KEYCLOAK_VALUES) || { echo "ERROR: missing $(KEYCLOAK_VALUES)"; exit 1; }
+	@test -f $(ARGOCD_VALUES) || { echo "ERROR: missing $(ARGOCD_VALUES)"; exit 1; }
 	@current_context="$$( $(KUBECTL) config current-context 2>/dev/null || true )"; \
 		if [[ "$${current_context}" != "$(INFRA_CONTEXT)" ]]; then \
 			echo "ERROR: expected kubectl context '$(INFRA_CONTEXT)', got '$${current_context}'."; \
@@ -283,6 +291,15 @@ keycloak-deploy: postgres-deploy ## Deploy or upgrade Keycloak
 		--namespace $(INFRA_NAMESPACE) \
 		--values $(KEYCLOAK_VALUES) \
 		--wait --timeout 15m
+
+argocd-deploy: infra-namespaces ## Deploy or upgrade Argo CD (HTTP-only via Traefik)
+	@$(HELM) upgrade --install $(ARGOCD_RELEASE) $(ARGOCD_CHART) \
+		--namespace $(ARGOCD_NAMESPACE) \
+		--values $(ARGOCD_VALUES) \
+		--wait --timeout 10m
+
+argocd-application-deploy: ## Apply the Travelista Argo CD Application (main branch)
+	@$(KUBECTL) apply -f deploy/argocd/application.yaml
 
 # --- CockroachDB (opt-in, separate from deploy-all) --------------------------
 

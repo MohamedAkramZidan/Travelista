@@ -16,6 +16,7 @@ management, and the Traefik `websecure` entry point is disabled.
 | Traefik | HTTP entry point on port 80 and Ingress routing. |
 | PostgreSQL | Dedicated Keycloak database. Internal ClusterIP only. |
 | Keycloak | Identity and access management, backed by PostgreSQL. |
+| Argo CD | GitOps continuous delivery UI and controller, HTTP only at `http://argocd.local`. |
 | CockroachDB Operator | Opt-in operator for the CockroachDB cluster in namespace `cockroachdb`. |
 | CockroachDB | Application database, two nodes in namespace `travelista`, Service `travelista-crdb`. |
 | Frontend | Static React bundle in nginx, served at `http://travelista.local/`. |
@@ -26,6 +27,7 @@ management, and the Traefik `websecure` entry point is disabled.
 ```text
 deploy/kubernetes/
 ├── helm/
+│   ├── argocd/            # Argo CD chart wrapper + local HTTP values.yaml
 │   ├── cockroachdb/
 │   │   ├── cockroachdb-chart/          # CockroachDB cluster chart + values-local.yaml
 │   │   └── cockroachdb-operator-chart/ # CockroachDB Operator chart + values-local.yaml
@@ -34,8 +36,8 @@ deploy/kubernetes/
 │   └── traefik/           # Traefik chart, CRDs, + values-local.yaml
 ├── resources/
 │   ├── ingress/           # HTTP Ingress resources (Traefik dashboard, travelista)
-│   ├── namespaces/        # infra, traefik, cockroachdb and travelista namespaces
-│   └── secrets/           # Safe *.example.yaml Secret templates only
+│   ├── namespaces/        # argocd, infra, traefik, cockroachdb and travelista namespaces
+│   ├── secrets/           # Safe *.example.yaml Secret templates only
 ├── k8s/
 │   ├── frontend/          # Frontend plain Deployment and Service
 │   └── backend/           # Backend plain ConfigMap, Deployment, Service, Ingress
@@ -54,6 +56,7 @@ Makefile
 | Keycloak | `infra` | `keycloak` | `25.2.0` | `26.3.3` |
 | CockroachDB Operator | `cockroachdb` | `cockroachdb-operator` | `1.2.0` | `1.2.0` |
 | CockroachDB | `travelista` | `cockroachdb` | `26.4.3` | `26.4.2` |
+| Argo CD | `argocd` | `argocd` | `0.3.0` (argo-cd `8.3.1`) | `v3.1.1` |
 
 The frontend and the API are not part of the infrastructure release:
 
@@ -67,10 +70,22 @@ The frontend and the API are not part of the infrastructure release:
   `database/migrations/*.sql`. See `deploy/kubernetes/k8s/backend/README.md`.
 
 The namespaces are created from
+`deploy/kubernetes/resources/namespaces/argocd.yaml`,
 `deploy/kubernetes/resources/namespaces/infra.yaml`,
 `deploy/kubernetes/resources/namespaces/traefik.yaml`,
 `deploy/kubernetes/resources/namespaces/cockroachdb.yaml`, and
 `deploy/kubernetes/resources/namespaces/travelista.yaml` (`travelista`).
+
+Argo CD is opt-in and separate from `deploy-all`. Its local values use HTTP
+only: `server.insecure: "true"`, `httpRoute.enabled: false`, and a Traefik
+`Ingress` on `argocd.local` using the `web` entry point with no TLS block. Dex,
+notifications, and ApplicationSet are disabled locally to keep the Minikube
+footprint small. The Travelista Argo CD Application is
+`deploy/argocd/application.yaml`; it tracks
+`https://github.com/MohamedAkramZidan/Travelista` branch `main`, syncing
+`deploy/kubernetes/k8s` and `deploy/kubernetes/resources/ingress` into the
+`travelista` namespace with automated prune/self-heal. Namespaces and Secrets
+remain Makefile-managed.
 
 ## Deployment order
 
@@ -95,7 +110,7 @@ CockroachDB is intentionally not part of `deploy-all`.
 
 CockroachDB uses the CockroachDB Operator chart in namespace `cockroachdb` and
 the cluster chart in namespace `travelista`. The local values keep TLS disabled,
-configure two nodes in region `us-east1`, and expose the SQL Service as
+configure one local node in region `us-east1`, and expose the SQL Service as
 `travelista-crdb` (matching the backend DSN
 `postgresql://root@travelista-crdb.travelista.svc.cluster.local:26257/travelista?sslmode=disable`).
 `postInitSQL` is not used because it requires TLS; the database and migrations
@@ -215,6 +230,33 @@ root `.env` (mode `0600`, `delegate_to: localhost`) with `KEYCLOAK_URL`,
 settings. `lineinfile` replaces the existing keys in place, so repeated runs
 never duplicate entries.
 
+## Argo CD (GitOps)
+
+Argo CD is installed in namespace `argocd` from `deploy/kubernetes/helm/argocd`
+and is exposed over plain HTTP at `http://argocd.local` through the existing
+Traefik Ingress controller. It is intentionally not part of `deploy-all`.
+
+```bash
+make argocd-deploy
+make argocd-application-deploy
+```
+
+The Argo CD Application `travelista` is defined in
+`deploy/argocd/application.yaml`. It pulls
+`https://github.com/MohamedAkramZidan/Travelista` at `main` and recurses through
+`deploy/kubernetes/k8s` and `deploy/kubernetes/resources/ingress`, applying the
+Travelista frontend/backend manifests and Ingresses to namespace `travelista`.
+`syncPolicy` is automated with prune/self-heal and `CreateNamespace=false`;
+namespaces and Secrets stay Makefile-managed.
+
+Admin login uses username `admin`. Retrieve the initial password locally (do
+not print or commit it):
+
+```bash
+kubectl -n argocd get secret argocd-initial-admin-secret \
+  -o jsonpath='{.data.password}' | base64 -d
+```
+
 ## HTTP access
 
 Traefik exposes only the `web` entry point (service port 80).
@@ -228,9 +270,11 @@ kubectl get service traefik -n traefik
 # <external-ip> keycloak.local
 # <external-ip> traefik.local
 # <external-ip> travelista.local
+# <external-ip> argocd.local
 ```
 
-Then open `http://keycloak.local` or the frontend at `http://travelista.local`.
+Then open `http://keycloak.local`, the frontend at `http://travelista.local`, or
+Argo CD at `http://argocd.local`.
 
 The Traefik dashboard is a plain HTTP Ingress resource in
 `deploy/kubernetes/resources/ingress/traefik-dashboard.yml`, routing
@@ -254,7 +298,7 @@ plain HTTP by design.
 | `make help` | Show available targets. |
 | `make deploy-all` | Install or upgrade Traefik, PostgreSQL, and Keycloak (not CockroachDB); safe to repeat. |
 | `make infra-check` | Validate tools, files, and the kubectl context. |
-| `make infra-namespaces` | Create the `infra`, `traefik`, `cockroachdb`, and `travelista` namespaces. |
+| `make infra-namespaces` | Create the `argocd`, `infra`, `traefik`, `cockroachdb`, and `travelista` namespaces. |
 | `make infra-secrets` | Create/update PostgreSQL and Keycloak Secrets from env vars. |
 | `make backend-secret` | Create/update `travelista-backend-secret` from env vars. |
 | `make k8s-secrets` | Create/update all three Secrets from env vars. |
@@ -265,6 +309,8 @@ plain HTTP by design.
 | `make traefik-dashboard-deploy` | Apply the HTTP Traefik dashboard Ingress. |
 | `make postgres-deploy` | Deploy or upgrade PostgreSQL. |
 | `make keycloak-deploy` | Deploy or upgrade Keycloak. |
+| `make argocd-deploy` | Deploy or upgrade Argo CD (HTTP-only via Traefik). |
+| `make argocd-application-deploy` | Apply the Travelista Argo CD Application (`main` branch). |
 | `make cockroachdb-operator-deploy` | Install/upgrade the CockroachDB Operator in `cockroachdb`. |
 | `make cockroachdb-operator-wait` | Wait for the Operator deployment and CockroachDB CRDs. |
 | `make cockroachdb-deploy` | Install/upgrade the CockroachDB cluster in `travelista`. |

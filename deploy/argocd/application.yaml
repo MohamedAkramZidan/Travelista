@@ -1,0 +1,36 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: travelista
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/MohamedAkramZidan/Travelista
+      targetRevision: main
+      path: deploy/kubernetes/k8s
+      directory:
+        recurse: true
+
+    - repoURL: https://github.com/MohamedAkramZidan/Travelista
+      targetRevision: main
+      path: deploy/kubernetes/resources/ingress
+      directory:
+        recurse: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: travelista
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      # Namespaces stay Makefile-owned; Argo CD must not create or delete them.
+      - CreateNamespace=false
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

@@ -1,0 +1,77 @@
+# Local Argo CD values: HTTP only, routed through the existing Traefik
+# Ingress controller at http://argocd.local.
+---
+httpRoute:
+  enabled: false
+
+argocd:
+  global:
+    domain: argocd.local
+
+  configs:
+    cm:
+      url: http://argocd.local
+
+    params:
+      server.insecure: "true"
+
+  # Not needed for this single-cluster local setup; saves resources.
+  dex:
+    enabled: false
+
+  notifications:
+    enabled: false
+
+  applicationSet:
+    replicas: 0
+
+  controller:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 300m
+        memory: 512Mi
+
+  server:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 200m
+        memory: 256Mi
+    service:
+      type: ClusterIP
+    ingress:
+      enabled: true
+      ingressClassName: traefik
+      annotations:
+        # HTTP only: use Traefik's `web` entry point, never create a TLS router.
+        traefik.ingress.kubernetes.io/router.entrypoints: web
+      hostname: argocd.local
+      path: /
+      pathType: Prefix
+      tls: false
+
+  repoServer:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+
+  redis:
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
