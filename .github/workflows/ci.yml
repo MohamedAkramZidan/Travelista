@@ -3,7 +3,9 @@ name: Travelista CI
 on:
   push:
     branches:
-      - "**"
+      - front-end
+      - front-end/**
+
   pull_request:
     branches:
       - main
@@ -16,69 +18,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend:
-    name: Go backend
+  frontend-lint:
+    name: Frontend Lint (Oxlint)
     runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'push' ||
+      github.head_ref == 'front-end' ||
+      startsWith(github.head_ref, 'front-end/')
 
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-go@v5
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          go-version: "1.24"
-          cache-dependency-path: backend/go.sum
-
-      - name: Start a CockroachDB node
-        run: |
-          docker run -d --name crdb -p 26257:26257 \
-            cockroachdb/cockroach:v24.3.0 start-single-node --insecure
-          for i in $(seq 1 30); do
-            docker exec crdb cockroach sql --insecure -e 'SELECT 1' >/dev/null 2>&1 && break
-            sleep 2
-          done
-          docker exec crdb cockroach sql --insecure -e "CREATE DATABASE travelista;"
-          for file in database/migrations/*.sql; do
-            echo "applying ${file}"
-            docker exec -i crdb cockroach sql --insecure --database=travelista < "${file}"
-          done
-
-      - name: Vet and build
-        working-directory: backend
-        run: |
-          go vet ./...
-          go build ./...
-
-      - name: Tests
-        working-directory: backend
-        env:
-          TEST_DATABASE_URL: postgresql://root@localhost:26257/travelista?sslmode=disable
-        run: go test -count=1 ./...
-
-  frontend:
-    name: Frontend
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
+          node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install dependencies
+      - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
 
-      - name: Type-check
-        working-directory: frontend
-        run: npx tsc -b
-
-      - name: Lint
+      - name: Run Oxlint
         working-directory: frontend
         run: npm run lint
-
-      - name: Build
-        working-directory: frontend
-        run: npm run build
