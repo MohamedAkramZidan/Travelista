@@ -1,4 +1,4 @@
-package api
+package dto
 
 import (
 	"time"
@@ -6,7 +6,7 @@ import (
 	"github.com/google/uuid"
 )
 
-type passengerRequest struct {
+type PassengerRequest struct {
 	FullName       string `json:"full_name"`
 	DateOfBirth    string `json:"date_of_birth"`
 	Nationality    string `json:"nationality"`
@@ -14,10 +14,10 @@ type passengerRequest struct {
 	DocumentNumber string `json:"document_number"`
 }
 
-type orderItemRequest struct {
+type OrderItemRequest struct {
 	Type         string            `json:"type"`
 	FlightSeatID string            `json:"flight_seat_id"`
-	Passenger    *passengerRequest `json:"passenger"`
+	Passenger    *PassengerRequest `json:"passenger"`
 
 	RoomID   string `json:"room_id"`
 	CheckIn  string `json:"check_in"`
@@ -26,12 +26,12 @@ type orderItemRequest struct {
 	Rooms    int    `json:"rooms"`
 }
 
-type createOrderRequest struct {
+type CreateOrderRequest struct {
 	Currency string             `json:"currency"`
-	Items    []orderItemRequest `json:"items"`
+	Items    []OrderItemRequest `json:"items"`
 }
 
-type flightItem struct {
+type FlightItem struct {
 	Type            string    `json:"type"`
 	FlightBookingID uuid.UUID `json:"flight_booking_id"`
 	Status          string    `json:"status"`
@@ -48,7 +48,7 @@ type flightItem struct {
 	Currency        string    `json:"currency"`
 }
 
-type hotelItem struct {
+type HotelItem struct {
 	Type          string    `json:"type"`
 	RoomBookingID uuid.UUID `json:"room_booking_id"`
 	Status        string    `json:"status"`
@@ -63,7 +63,7 @@ type hotelItem struct {
 	Currency      string    `json:"currency"`
 }
 
-type orderResponse struct {
+type OrderResponse struct {
 	OrderID     uuid.UUID `json:"order_id"`
 	Status      string    `json:"status"`
 	Currency    string    `json:"currency"`

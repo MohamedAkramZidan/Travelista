@@ -1,4 +1,4 @@
-package api
+package dto
 
 import (
 	"time"
@@ -8,8 +8,8 @@ import (
 	"github.com/travelista/backend/internal/models"
 )
 
-type sessionResponse struct {
-	User         userResponse `json:"user"`
+type SessionResponse struct {
+	User         UserResponse `json:"user"`
 	AccessToken  string       `json:"accessToken"`
 	RefreshToken string       `json:"refreshToken"`
 	ExpiresIn    int          `json:"expiresIn"`
@@ -17,7 +17,7 @@ type sessionResponse struct {
 	Provider     string       `json:"provider"`
 }
 
-type userResponse struct {
+type UserResponse struct {
 	ID                 uuid.UUID  `json:"id"`
 	FullName           string     `json:"full_name"`
 	Email              string     `json:"email"`
@@ -34,8 +34,8 @@ type userResponse struct {
 	UpdatedAt          time.Time  `json:"updated_at"`
 }
 
-func toUserResponse(u *models.User) userResponse {
-	resp := userResponse{
+func ToUserResponse(u *models.User) UserResponse {
+	resp := UserResponse{
 		ID:                 u.ID,
 		FullName:           u.FullName,
 		Email:              u.Email,
@@ -57,7 +57,7 @@ func toUserResponse(u *models.User) userResponse {
 	return resp
 }
 
-type registerRequest struct {
+type RegisterRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
 	FullName string `json:"full_name"`
@@ -65,23 +65,23 @@ type registerRequest struct {
 	FullNameAlt string `json:"fullName"`
 }
 
-type loginRequest struct {
+type LoginRequest struct {
 	Email      string `json:"email"`
 	Password   string `json:"password"`
 	RememberMe bool   `json:"rememberMe"`
 }
 
-type refreshRequest struct {
+type RefreshRequest struct {
 	RefreshToken string `json:"refresh_token"`
 	// The frontend may send refreshToken as well.
 	RefreshTokenAlt string `json:"refreshToken"`
 }
 
-type changePasswordRequest struct {
+type ChangePasswordRequest struct {
 	CurrentPassword string `json:"current_password"`
 	NewPassword     string `json:"new_password"`
 }
 
-type resetPasswordRequest struct {
+type ResetPasswordRequest struct {
 	Email string `json:"email"`
 }

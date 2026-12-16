@@ -10,10 +10,18 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/travelista/backend/internal/config"
 	"github.com/travelista/backend/internal/database"
 )
+
+type retryProbe struct {
+	ID    int `gorm:"column:id;primaryKey"`
+	Value int `gorm:"column:value;not null"`
+}
+
+func (retryProbe) TableName() string { return "retry_probe" }
 
 func testConfig() config.Database {
 	url := os.Getenv("TEST_DATABASE_URL")
@@ -53,7 +61,7 @@ func TestTxManagerRetriesOnlySerializationFailures(t *testing.T) {
 		if attempts < 3 {
 			return &pgconn.PgError{Code: "40001", Message: "restart transaction"}
 		}
-		return tx.Exec("SELECT 1").Error
+		return nil
 	})
 	if err != nil {
 		t.Fatalf("expected the retry to succeed, got %v", err)
@@ -126,11 +134,17 @@ func TestTxManagerRetriesARealSerializationFailure(t *testing.T) {
 	db := openTestDB(t)
 	txm := database.NewTxManager(db, testConfig())
 
-	if err := db.Exec("CREATE TABLE IF NOT EXISTS retry_probe (id INT PRIMARY KEY, value INT NOT NULL)").Error; err != nil {
-		t.Fatalf("create probe: %v", err)
+	if err := db.AutoMigrate(&retryProbe{}); err != nil {
+		t.Fatalf("create probe table: %v", err)
 	}
-	t.Cleanup(func() { _ = db.Exec("DROP TABLE IF EXISTS retry_probe").Error })
-	if err := db.Exec("INSERT INTO retry_probe (id, value) VALUES (1, 0) ON CONFLICT (id) DO UPDATE SET value = 0").Error; err != nil {
+	t.Cleanup(func() { _ = db.Migrator().DropTable(&retryProbe{}) })
+
+	seed := retryProbe{ID: 1, Value: 0}
+	err := db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "id"}},
+		DoUpdates: clause.Assignments(map[string]any{"value": 0}),
+	}).Create(&seed).Error
+	if err != nil {
 		t.Fatalf("seed probe: %v", err)
 	}
 
@@ -140,23 +154,23 @@ func TestTxManagerRetriesARealSerializationFailure(t *testing.T) {
 	go func() {
 		<-read
 		_ = db.Transaction(func(tx *gorm.DB) error {
-			return tx.Exec("UPDATE retry_probe SET value = value + 10 WHERE id = 1").Error
+			return tx.Model(&retryProbe{}).Where("id = ?", 1).Update("value", 10).Error
 		})
 		close(competed)
 	}()
 
 	attempts := 0
-	err := txm.Do(context.Background(), func(tx *gorm.DB) error {
+	err = txm.Do(context.Background(), func(tx *gorm.DB) error {
 		attempts++
-		var value int
-		if err := tx.Raw("SELECT value FROM retry_probe WHERE id = 1").Scan(&value).Error; err != nil {
+		var row retryProbe
+		if err := tx.Where("id = ?", 1).First(&row).Error; err != nil {
 			return err
 		}
 		once.Do(func() {
 			close(read)
 			<-competed
 		})
-		return tx.Exec("UPDATE retry_probe SET value = ? WHERE id = 1", value+1).Error
+		return tx.Model(&retryProbe{}).Where("id = ?", 1).Update("value", row.Value+1).Error
 	})
 	if err != nil {
 		t.Fatalf("expected the serialization failure to be retried, got %v", err)

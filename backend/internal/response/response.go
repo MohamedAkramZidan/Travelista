@@ -92,20 +92,12 @@ func Created(c *fiber.Ctx, data any, message string) error {
 	return Send(c, http.StatusCreated, true, data, message, nil)
 }
 
-func Accepted(c *fiber.Ctx, data any, message string) error {
-	return Send(c, http.StatusAccepted, true, data, message, nil)
-}
-
 func BadRequest(c *fiber.Ctx, message string) error {
 	return Fail(c, http.StatusBadRequest, "bad_request", message)
 }
 
 func Unauthorized(c *fiber.Ctx, message string) error {
 	return Fail(c, http.StatusUnauthorized, "unauthorized", message)
-}
-
-func Forbidden(c *fiber.Ctx, message string) error {
-	return Fail(c, http.StatusForbidden, "forbidden", message)
 }
 
 func NotFound(c *fiber.Ctx, message string) error {

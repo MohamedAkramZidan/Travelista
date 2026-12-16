@@ -12,7 +12,6 @@ import (
 )
 
 type adminResponse struct {
-	status   int
 	body     []byte
 	location string
 }
@@ -115,7 +114,7 @@ func (s *Service) adminJSON(ctx context.Context, token, method, endpoint string,
 
 	switch {
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:
-		return &adminResponse{status: resp.StatusCode, body: body, location: resp.Header.Get("Location")}, nil
+		return &adminResponse{body: body, location: resp.Header.Get("Location")}, nil
 	case resp.StatusCode == http.StatusConflict:
 		return nil, ErrUserExists
 	case resp.StatusCode == http.StatusNotFound:

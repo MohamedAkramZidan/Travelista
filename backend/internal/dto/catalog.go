@@ -1,4 +1,4 @@
-package api
+package dto
 
 import (
 	"time"
@@ -6,7 +6,7 @@ import (
 	"github.com/travelista/backend/internal/models"
 )
 
-type flightRow struct {
+type FlightRow struct {
 	FlightID        string    `json:"flight_id"`
 	Airline         string    `json:"airline"`
 	FlightNumber    string    `json:"flight_number"`
@@ -26,21 +26,26 @@ type flightRow struct {
 	SeatsAvailable  int       `json:"seats_available"`
 }
 
-type seatRow struct {
+type SeatRow struct {
 	models.FlightSeat
 	Status string `json:"status"`
 	Row    int    `json:"row"`
 	Column string `json:"column"`
 }
 
-type hotelRow struct {
+type HotelRow struct {
 	models.Hotel
 	PriceFrom float64 `json:"price_from"`
 	Currency  string  `json:"currency"`
 	RoomTypes int     `json:"room_types"`
 }
 
-type roomAvailability struct {
+type RoomAvailability struct {
 	models.Room
 	Available int `json:"available"`
+}
+
+type HotelDetailResponse struct {
+	Hotel HotelRow           `json:"hotel"`
+	Rooms []RoomAvailability `json:"rooms"`
 }

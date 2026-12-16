@@ -1,4 +1,4 @@
-package api
+package dto
 
 import (
 	"time"
@@ -6,7 +6,7 @@ import (
 	"github.com/google/uuid"
 )
 
-type bookingResponse struct {
+type BookingResponse struct {
 	ID        uuid.UUID      `json:"id"`
 	Category  string         `json:"category"`
 	Status    string         `json:"status"`
@@ -22,32 +22,12 @@ type bookingResponse struct {
 	Details   map[string]any `json:"details,omitempty"`
 }
 
-type flightBookingRow struct {
-	ID            uuid.UUID
-	Status        string
-	CreatedAt     time.Time
-	PricePaid     float64
-	Currency      string
-	Airline       string
-	FlightNumber  string
-	Origin        string
-	Destination   string
-	DepartureTime time.Time
-	ArrivalTime   time.Time
-	SeatNumber    string
-	Passenger     string
-}
-
-type stayBookingRow struct {
-	ID         uuid.UUID
-	Status     string
-	CreatedAt  time.Time
-	TotalPrice float64
-	Currency   string
-	HotelName  string
-	RoomName   string
-	StartDate  time.Time
-	EndDate    time.Time
-	Guests     int
-	Rooms      int
+type BookingSummary struct {
+	ID        uuid.UUID `json:"id"`
+	Category  string    `json:"category"`
+	Status    string    `json:"status"`
+	Reference string    `json:"reference"`
+	BookedOn  time.Time `json:"booked_on"`
+	TotalPaid float64   `json:"total_paid"`
+	Currency  string    `json:"currency"`
 }

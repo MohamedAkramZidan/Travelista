@@ -1,18 +1,21 @@
-package api
+package handlers
 
 import (
 	"errors"
 	"strings"
-	"time"
 
 	"github.com/gofiber/fiber/v2"
 
 	"github.com/travelista/backend/internal/auth"
+	"github.com/travelista/backend/internal/dto"
+	"github.com/travelista/backend/internal/middleware"
 	"github.com/travelista/backend/internal/response"
+	"github.com/travelista/backend/internal/services"
+	"github.com/travelista/backend/internal/validation"
 )
 
-func (a *App) register(c *fiber.Ctx) error {
-	var req registerRequest
+func (h *Handlers) Register(c *fiber.Ctx) error {
+	var req dto.RegisterRequest
 	if err := c.BodyParser(&req); err != nil {
 		return response.BadRequest(c, "The request body is not valid JSON.")
 	}
@@ -23,10 +26,10 @@ func (a *App) register(c *fiber.Ctx) error {
 	req.FullName = strings.TrimSpace(req.FullName)
 
 	var problems []response.APIError
-	if !validEmail(req.Email) {
+	if !validation.Email(req.Email) {
 		problems = append(problems, response.APIError{Code: "invalid_email", Message: "Enter a valid email address.", Field: "email"})
 	}
-	if len(req.Password) < 8 {
+	if !validation.Password(req.Password) {
 		problems = append(problems, response.APIError{Code: "weak_password", Message: "The password must be at least 8 characters.", Field: "password"})
 	}
 	if len(req.FullName) < 2 {
@@ -36,49 +39,56 @@ func (a *App) register(c *fiber.Ctx) error {
 		return response.ValidationError(c, problems)
 	}
 
-	_, err := a.auth.Register(c.Context(), req.Email, req.Password, req.FullName)
+	session, err := h.auth.Register(c.Context(), req.Email, req.Password, req.FullName)
 	if err != nil {
 		switch {
 		case errors.Is(err, auth.ErrUserExists):
 			return response.Conflict(c, "email_in_use", "An account with this email already exists.")
 		case errors.Is(err, auth.ErrUnavailable):
 			return response.StatusCode(c, fiber.StatusServiceUnavailable, nil, "The identity provider is unavailable.")
+		case errors.Is(err, services.ErrSignInAfterRegistration):
+			return response.StatusCode(c, fiber.StatusBadGateway, nil, "The account was created but signing in failed.")
+		case errors.Is(err, services.ErrUnusableToken):
+			return response.StatusCode(c, fiber.StatusBadGateway, nil, "The identity provider returned an unusable token.")
+		case errors.Is(err, services.ErrUserSync):
+			return response.InternalServerError(c, "Could not synchronise the user profile.")
 		default:
 			return response.InternalServerError(c, "Registration failed.")
 		}
 	}
-
-	tokens, err := a.auth.Login(c.Context(), req.Email, req.Password)
-	if err != nil {
-		return response.StatusCode(c, fiber.StatusBadGateway, nil, "The account was created but signing in failed.")
-	}
-	return a.respondWithSession(c, tokens, fiber.StatusCreated)
+	return response.Send(c, fiber.StatusCreated, true, session, "Account created", nil)
 }
 
-func (a *App) login(c *fiber.Ctx) error {
-	var req loginRequest
+func (h *Handlers) Login(c *fiber.Ctx) error {
+	var req dto.LoginRequest
 	if err := c.BodyParser(&req); err != nil {
 		return response.BadRequest(c, "The request body is not valid JSON.")
 	}
 	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
-	if !validEmail(req.Email) || req.Password == "" {
+	if !validation.Email(req.Email) || req.Password == "" {
 		return response.ValidationError(c, []response.APIError{
 			{Code: "invalid_credentials", Message: "Enter your email and password.", Field: "email"},
 		})
 	}
 
-	tokens, err := a.auth.Login(c.Context(), req.Email, req.Password)
+	session, err := h.auth.Login(c.Context(), req.Email, req.Password)
 	if err != nil {
-		if errors.Is(err, auth.ErrInvalidCredentials) {
+		switch {
+		case errors.Is(err, auth.ErrInvalidCredentials):
 			return response.Unauthorized(c, "The email or password is incorrect.")
+		case errors.Is(err, services.ErrUnusableToken):
+			return response.StatusCode(c, fiber.StatusBadGateway, nil, "The identity provider returned an unusable token.")
+		case errors.Is(err, services.ErrUserSync):
+			return response.InternalServerError(c, "Could not synchronise the user profile.")
+		default:
+			return response.StatusCode(c, fiber.StatusServiceUnavailable, nil, "The identity provider is unavailable.")
 		}
-		return response.StatusCode(c, fiber.StatusServiceUnavailable, nil, "The identity provider is unavailable.")
 	}
-	return a.respondWithSession(c, tokens, fiber.StatusOK)
+	return response.Send(c, fiber.StatusOK, true, session, "Signed in successfully", nil)
 }
 
-func (a *App) refresh(c *fiber.Ctx) error {
-	var req refreshRequest
+func (h *Handlers) Refresh(c *fiber.Ctx) error {
+	var req dto.RefreshRequest
 	if err := c.BodyParser(&req); err != nil {
 		return response.BadRequest(c, "The request body is not valid JSON.")
 	}
@@ -92,62 +102,67 @@ func (a *App) refresh(c *fiber.Ctx) error {
 		})
 	}
 
-	tokens, err := a.auth.Refresh(c.Context(), raw)
+	session, err := h.auth.Refresh(c.Context(), raw)
 	if err != nil {
-		return response.Unauthorized(c, "The session has expired. Please sign in again.")
+		switch {
+		case errors.Is(err, services.ErrUnusableToken):
+			return response.StatusCode(c, fiber.StatusBadGateway, nil, "The identity provider returned an unusable token.")
+		case errors.Is(err, services.ErrUserSync):
+			return response.InternalServerError(c, "Could not synchronise the user profile.")
+		default:
+			return response.Unauthorized(c, "The session has expired. Please sign in again.")
+		}
 	}
-	return a.respondWithSession(c, tokens, fiber.StatusOK)
+	return response.Send(c, fiber.StatusOK, true, session, "Signed in successfully", nil)
 }
 
-func (a *App) logout(c *fiber.Ctx) error {
-	var req refreshRequest
+func (h *Handlers) Logout(c *fiber.Ctx) error {
+	var req dto.RefreshRequest
 	_ = c.BodyParser(&req)
 	raw := req.RefreshToken
 	if raw == "" {
 		raw = req.RefreshTokenAlt
 	}
 	if raw != "" {
-		_ = a.auth.Logout(c.Context(), raw)
+		_ = h.auth.Logout(c.Context(), raw)
 	}
 	return response.OK(c, nil, "Signed out")
 }
 
-func (a *App) changePassword(c *fiber.Ctx) error {
-	var req changePasswordRequest
+func (h *Handlers) ChangePassword(c *fiber.Ctx) error {
+	var req dto.ChangePasswordRequest
 	if err := c.BodyParser(&req); err != nil {
 		return response.BadRequest(c, "The request body is not valid JSON.")
 	}
-	if len(req.NewPassword) < 8 {
+	if !validation.Password(req.NewPassword) {
 		return response.ValidationError(c, []response.APIError{
 			{Code: "weak_password", Message: "The new password must be at least 8 characters.", Field: "new_password"},
 		})
 	}
-	user := a.currentUser(c)
-	if err := a.auth.ChangePassword(c.Context(), user.Email, req.CurrentPassword, req.NewPassword); err != nil {
-		switch {
-		case errors.Is(err, auth.ErrInvalidCredentials):
+	user := middleware.CurrentUser(c)
+	if err := h.auth.ChangePassword(c.Context(), user.Email, req.CurrentPassword, req.NewPassword); err != nil {
+		if errors.Is(err, auth.ErrInvalidCredentials) {
 			return response.ValidationError(c, []response.APIError{
 				{Code: "invalid_password", Message: "The current password is incorrect.", Field: "current_password"},
 			})
-		default:
-			return response.StatusCode(c, fiber.StatusServiceUnavailable, nil, "The identity provider is unavailable.")
 		}
+		return response.StatusCode(c, fiber.StatusServiceUnavailable, nil, "The identity provider is unavailable.")
 	}
 	return response.OK(c, nil, "Password updated")
 }
 
-func (a *App) resetPassword(c *fiber.Ctx) error {
-	var req resetPasswordRequest
+func (h *Handlers) ResetPassword(c *fiber.Ctx) error {
+	var req dto.ResetPasswordRequest
 	if err := c.BodyParser(&req); err != nil {
 		return response.BadRequest(c, "The request body is not valid JSON.")
 	}
 	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
-	if !validEmail(req.Email) {
+	if !validation.Email(req.Email) {
 		return response.ValidationError(c, []response.APIError{
 			{Code: "invalid_email", Message: "Enter a valid email address.", Field: "email"},
 		})
 	}
-	if err := a.auth.SendResetEmail(c.Context(), req.Email); err != nil {
+	if err := h.auth.ResetPassword(c.Context(), req.Email); err != nil {
 		if errors.Is(err, auth.ErrEmailUnavailable) {
 			return response.StatusCode(c, fiber.StatusServiceUnavailable, nil,
 				"Password reset email is not configured on this deployment. Ask an administrator to reset the password.")
@@ -156,33 +171,4 @@ func (a *App) resetPassword(c *fiber.Ctx) error {
 	}
 	// Always the same answer, whether or not the address exists.
 	return response.OK(c, nil, "If the address belongs to an account, a reset email has been sent.")
-}
-
-func (a *App) respondWithSession(c *fiber.Ctx, tokens *auth.TokenSet, status int) error {
-	profile, err := a.auth.ValidateToken(c.Context(), tokens.AccessToken)
-	if err != nil {
-		return response.StatusCode(c, fiber.StatusBadGateway, nil, "The identity provider returned an unusable token.")
-	}
-	user, err := a.ensureUser(profile)
-	if err != nil {
-		return response.InternalServerError(c, "Could not synchronise the user profile.")
-	}
-
-	expiresIn := tokens.ExpiresIn
-	if expiresIn <= 0 {
-		expiresIn = 300
-	}
-	session := sessionResponse{
-		User:         toUserResponse(user),
-		AccessToken:  tokens.AccessToken,
-		RefreshToken: tokens.RefreshToken,
-		ExpiresIn:    expiresIn,
-		ExpiresAt:    time.Now().Add(time.Duration(expiresIn) * time.Second).UTC(),
-		Provider:     "keycloak",
-	}
-	message := "Signed in successfully"
-	if status == fiber.StatusCreated {
-		message = "Account created"
-	}
-	return response.Send(c, status, true, session, message, nil)
 }

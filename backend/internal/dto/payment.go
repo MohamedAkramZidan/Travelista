@@ -1,4 +1,4 @@
-package api
+package dto
 
 import (
 	"time"
@@ -8,7 +8,7 @@ import (
 	"github.com/travelista/backend/internal/models"
 )
 
-type paymentResponse struct {
+type PaymentResponse struct {
 	PaymentID         uuid.UUID     `json:"payment_id"`
 	OrderID           uuid.UUID     `json:"order_id"`
 	Status            string        `json:"status"`
@@ -18,17 +18,17 @@ type paymentResponse struct {
 	Currency          string        `json:"currency"`
 	PaidAt            *time.Time    `json:"paid_at"`
 	CreatedAt         time.Time     `json:"created_at"`
-	Checkout          *checkoutInfo `json:"checkout,omitempty"`
+	Checkout          *CheckoutInfo `json:"checkout,omitempty"`
 }
 
-type checkoutInfo struct {
+type CheckoutInfo struct {
 	Token     string    `json:"token"`
 	ExpiresAt time.Time `json:"expires_at"`
 	Provider  string    `json:"provider"`
 }
 
-func toPaymentResponse(p *models.Payment, checkout *checkoutInfo) paymentResponse {
-	return paymentResponse{
+func ToPaymentResponse(p *models.Payment, checkout *CheckoutInfo) PaymentResponse {
+	return PaymentResponse{
 		PaymentID:         p.ID,
 		OrderID:           p.OrderID,
 		Status:            p.Status,
@@ -42,11 +42,11 @@ func toPaymentResponse(p *models.Payment, checkout *checkoutInfo) paymentRespons
 	}
 }
 
-type confirmPaymentRequest struct {
+type ConfirmPaymentRequest struct {
 	Outcome string `json:"outcome"` // paid | failed
 }
 
-type webhookPayload struct {
+type WebhookPayload struct {
 	PaymentID string `json:"payment_id"`
 	Status    string `json:"status"`
 	EventID   string `json:"event_id"`

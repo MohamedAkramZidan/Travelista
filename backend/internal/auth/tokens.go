@@ -85,20 +85,16 @@ func (s *Service) tokenRequestURL(ctx context.Context, endpoint string, form url
 	}
 
 	var payload struct {
-		AccessToken      string `json:"access_token"`
-		RefreshToken     string `json:"refresh_token"`
-		ExpiresIn        int    `json:"expires_in"`
-		RefreshExpiresIn int    `json:"refresh_expires_in"`
-		TokenType        string `json:"token_type"`
+		AccessToken  string `json:"access_token"`
+		RefreshToken string `json:"refresh_token"`
+		ExpiresIn    int    `json:"expires_in"`
 	}
 	if err := json.Unmarshal(body, &payload); err != nil || payload.AccessToken == "" {
 		return nil, ErrUnavailable
 	}
 	return &TokenSet{
-		AccessToken:      payload.AccessToken,
-		RefreshToken:     payload.RefreshToken,
-		ExpiresIn:        payload.ExpiresIn,
-		RefreshExpiresIn: payload.RefreshExpiresIn,
-		TokenType:        payload.TokenType,
+		AccessToken:  payload.AccessToken,
+		RefreshToken: payload.RefreshToken,
+		ExpiresIn:    payload.ExpiresIn,
 	}, nil
 }

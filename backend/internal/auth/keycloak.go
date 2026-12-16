@@ -26,11 +26,9 @@ var (
 
 // TokenSet is what the login/refresh endpoints return.
 type TokenSet struct {
-	AccessToken      string
-	RefreshToken     string
-	ExpiresIn        int
-	RefreshExpiresIn int
-	TokenType        string
+	AccessToken  string
+	RefreshToken string
+	ExpiresIn    int
 }
 
 // Profile is the subset of the access token we keep for the application user.

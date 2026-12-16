@@ -1,4 +1,4 @@
-package api
+package handlers
 
 import (
 	"errors"
@@ -9,17 +9,25 @@ import (
 	"github.com/travelista/backend/internal/database"
 	"github.com/travelista/backend/internal/idempotency"
 	"github.com/travelista/backend/internal/response"
+	"github.com/travelista/backend/internal/services"
 )
 
-type apiError struct {
-	status  int
-	code    string
-	message string
+func writeServiceError(c *fiber.Ctx, err error) (bool, error) {
+	var appErr *services.Error
+	if errors.As(err, &appErr) {
+		return true, response.Fail(c, appErr.Status, appErr.Code, appErr.Message)
+	}
+	return false, nil
 }
 
-func (e *apiError) Error() string { return e.message }
+func writeError(c *fiber.Ctx, err error, fallback string) error {
+	if handled, respErr := writeServiceError(c, err); handled {
+		return respErr
+	}
+	return response.InternalServerError(c, fallback)
+}
 
-func (a *App) idempotencyError(c *fiber.Ctx, err error) error {
+func (h *Handlers) idempotencyError(c *fiber.Ctx, err error) error {
 	// Log the cause server-side; the client only sees a safe message.
 	log.Printf("idempotent operation failed: %v", err)
 	switch {
@@ -28,9 +36,8 @@ func (a *App) idempotencyError(c *fiber.Ctx, err error) error {
 	case errors.Is(err, idempotency.ErrInProgress):
 		return response.Conflict(c, "request_in_progress", "A request with this Idempotency-Key is already being processed.")
 	}
-	var ae *apiError
-	if errors.As(err, &ae) {
-		return response.Fail(c, ae.status, ae.code, ae.message)
+	if handled, respErr := writeServiceError(c, err); handled {
+		return respErr
 	}
 	if database.IsUniqueViolation(err) {
 		return response.Conflict(c, "duplicate", "That resource was already taken.")
