@@ -1,13 +1,5 @@
 name: travelista
 
-# Local development stack:
-#   * 3-node CockroachDB cluster (the application database)
-#   * Keycloak + PostgreSQL (identity provider)
-#   * Go backend API
-#   * React frontend (Vite dev server)
-#
-# Credentials come from .env (git-ignored). Copy .env.example to .env first.
-
 services:
   # --- CockroachDB, three nodes sharing one cluster ---------------------------
   crdb-1:
@@ -76,17 +68,23 @@ services:
     container_name: travelista-crdb-init
     depends_on:
       crdb-1:
-        condition: service_healthy
+        condition: service_started
       crdb-2:
-        condition: service_healthy
+        condition: service_started
       crdb-3:
-        condition: service_healthy
+        condition: service_started
     volumes:
       - ./database/migrations:/migrations:ro
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         set -e
+        echo "Initialising the cluster (no-op when it is already initialised)..."
+        for i in $$(seq 1 60); do
+          if cockroach init --insecure --host=crdb-1:26257 2>/dev/null; then break; fi
+          if cockroach node status --insecure --host=crdb-1:26257 >/dev/null 2>&1; then break; fi
+          sleep 2
+        done
         echo "Waiting for the cluster to report three live nodes..."
         until [ "$$(cockroach node status --insecure --host=crdb-1:26257 --format=csv | tail -n +2 | wc -l)" -ge 3 ]; do sleep 2; done
         cockroach sql --insecure --host=crdb-1:26257 -e "CREATE DATABASE IF NOT EXISTS travelista;"
@@ -138,6 +136,7 @@ services:
     container_name: travelista-api
     env_file: .env
     environment:
+      API_PORT: "8080"
       DATABASE_URL: postgresql://root@crdb-1:26257,crdb-2:26257,crdb-3:26257/travelista?sslmode=disable
       KEYCLOAK_URL: http://keycloak:8080
     ports:
