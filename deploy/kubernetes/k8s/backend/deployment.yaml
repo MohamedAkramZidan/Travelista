@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: travelista-api
+  namespace: travelista
+  labels:
+    app.kubernetes.io/name: travelista-api
+    app.kubernetes.io/part-of: travelista
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: travelista-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: travelista-api
+        app.kubernetes.io/part-of: travelista
+    spec:
+      # The API does not call the Kubernetes API; no token is mounted.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: api
+          image: travelista-api:dev
+          # Built into the local Minikube node; never pulled from a registry.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: travelista-api
+            # Keys in this Secret are environment variable names; a missing
+            # Secret stops the pod from starting instead of half-configuring it.
+            - secretRef:
+                name: travelista-backend-secret
+          readinessProbe:
+            # /readyz checks the database, so traffic only arrives once
+            # CockroachDB is reachable.
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

@@ -1,0 +1,68 @@
+deployment:
+  kind: Deployment
+  replicas: 1
+
+service:
+  spec:
+    type: LoadBalancer
+
+providers:
+  kubernetesCRD:
+    enabled: true
+    allowCrossNamespace: false
+
+  kubernetesIngress:
+    enabled: true
+    ingressClass: traefik
+    publishedService:
+      enabled: true
+
+  kubernetesGateway:
+    enabled: false
+
+ingressClass:
+  enabled: true
+  isDefaultClass: false
+  name: traefik
+
+api:
+  dashboard: true
+  insecure: false
+
+# The dashboard is routed by the standalone Ingress manifest
+# deploy/kubernetes/resources/ingress/traefik-dashboard.yml. Keep the chart's
+# ingressRoute.dashboard disabled (its default) so there is one source of truth.
+
+ports:
+  web:
+    port: 8000
+    exposedPort: 80
+    expose:
+      default: true
+
+  websecure:
+    enabled: false
+
+  traefik:
+    port: 8080
+    exposedPort: 8080
+    expose:
+      default: true
+
+log:
+  level: INFO
+
+accessLog:
+  enabled: true
+
+metrics:
+  prometheus:
+    enabled: true
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi

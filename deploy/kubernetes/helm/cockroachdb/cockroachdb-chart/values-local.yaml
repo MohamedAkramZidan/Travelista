@@ -1,0 +1,81 @@
+---
+cockroachdb:
+  clusterDomain: cluster.local
+
+  tls:
+    enabled: false
+
+    selfSigner:
+      enabled: false
+
+    certManager:
+      enabled: false
+
+    externalCertificates:
+      enabled: false
+
+  crdbCluster:
+    image:
+      pullPolicy: IfNotPresent
+
+    # Initialize the database after the cluster is Ready.
+    # Local Minikube setup uses insecure mode (TLS disabled).
+
+    dataStore:
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 5Gi
+          volumeMode: Filesystem
+
+    rbac:
+      nodeReader:
+        create: true
+
+      serviceAccount:
+        create: true
+
+    regions:
+      - code: us-east1
+        nodes: 1 # 2
+        cloudProvider: ""
+        namespace: travelista
+
+    # Disable Kubernetes node locality detection for local Minikube.
+    localityLabels: []
+    localityMappings: []
+
+    service:
+      public:
+        name: travelista-crdb
+        type: ClusterIP
+
+      ingress:
+        enabled: false
+
+    podTemplate:
+      spec:
+        containers:
+          - name: cockroachdb
+            resources:
+              requests:
+                cpu: 500m
+                memory: 500Mi
+              limits:
+                cpu: "1"
+                memory: 1Gi
+
+        topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: topology.kubernetes.io/zone
+            whenUnsatisfiable: ScheduleAnyway
+
+    persistentVolumeClaimRetentionPolicy:
+      whenDeleted: Retain
+
+k8s:
+  nameOverride: ""
+  fullnameOverride: ""

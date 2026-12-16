@@ -1,0 +1,8 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cockroachdb
+  labels:
+    app.kubernetes.io/part-of: travelista
+    name: travelista-infra

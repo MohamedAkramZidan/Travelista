@@ -1,0 +1,22 @@
+---
+image:
+  pullPolicy: IfNotPresent
+
+numReplicas: 1
+
+# Watch only the Travelista namespace
+watchNamespaces: "travelista"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+migration:
+  enabled: false
+
+nodeReader:
+  enabled: false

@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ROUTES } from "../../../router/routes";
 import type { StaySearchQuery } from "../../../types/travel";
 import {
   DEFAULT_HOTEL_FILTERS,
+  fetchHotels,
   filterAndSortHotels,
-  MOCK_HOTELS,
 } from "../services/hotelsService";
 import {
   PROPERTY_TYPES,
@@ -14,6 +14,12 @@ import {
   type HotelSortOption,
   type PropertyType,
 } from "../types/hotels.types";
+
+function defaultDate(offsetDays: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  return date.toISOString().slice(0, 10);
+}
 
 function formatShortDay(dateStr: string | null): string {
   if (!dateStr) return "";
@@ -36,12 +42,15 @@ function getNightsCount(start: string, end: string | null): number {
 export function useHotels() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const [hotels, setHotels] = useState<HotelListing[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [searchState, setSearchState] = useState<StaySearchQuery>(() => {
     const cityParam =
       searchParams.get("city") || searchParams.get("destination") || "Santorini";
-    const checkInParam = searchParams.get("checkIn") || "2026-12-18";
-    const checkOutParam = searchParams.get("checkOut") || "2026-12-25";
+    const checkInParam = searchParams.get("checkIn") || defaultDate(7);
+    const checkOutParam = searchParams.get("checkOut") || defaultDate(10);
     const adultsParam = Number(searchParams.get("adults"));
     const childrenParam = Number(searchParams.get("children"));
     const roomsParam = Number(searchParams.get("rooms"));
@@ -79,8 +88,28 @@ export function useHotels() {
     setFilters(DEFAULT_HOTEL_FILTERS);
   }
 
+  const loadHotels = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      const result = await fetchHotels({ city: searchState.destination, page: 1, limit: 50 });
+      setHotels(result.hotels);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Could not load hotels."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [searchState.destination]);
+
+  useEffect(() => {
+    void loadHotels();
+  }, [loadHotels]);
+
   function handleSearch() {
     window.scrollTo({ top: 0, behavior: "smooth" });
+    void loadHotels();
   }
 
   function handleViewRooms(hotel: HotelListing) {
@@ -97,33 +126,27 @@ export function useHotels() {
   }
 
   const filteredHotels = useMemo(
-    () =>
-      filterAndSortHotels(
-        MOCK_HOTELS,
-        searchState.destination,
-        filters,
-        sortBy
-      ),
-    [searchState.destination, filters, sortBy]
+    () => filterAndSortHotels(hotels, searchState.destination, filters, sortBy),
+    [hotels, searchState.destination, filters, sortBy]
   );
 
   const starCounts = useMemo(() => {
     const counts: Record<number, number> = { 5: 0, 4: 0, 3: 0 };
-    for (const hotel of MOCK_HOTELS) {
+    for (const hotel of hotels) {
       counts[hotel.starRating] = (counts[hotel.starRating] ?? 0) + 1;
     }
     return counts;
-  }, []);
+  }, [hotels]);
 
   const propertyTypeCounts = useMemo(() => {
     const counts = Object.fromEntries(
       PROPERTY_TYPES.map((type) => [type, 0])
     ) as Record<PropertyType, number>;
-    for (const hotel of MOCK_HOTELS) {
+    for (const hotel of hotels) {
       counts[hotel.propertyType] += 1;
     }
     return counts;
-  }, []);
+  }, [hotels]);
 
   const nights = getNightsCount(searchState.checkIn, searchState.checkOut);
   const destinationLabel = searchState.destination.trim() || "Santorini";
@@ -140,6 +163,8 @@ export function useHotels() {
     filters,
     sortBy,
     filteredHotels,
+    isLoading,
+    errorMessage,
     starCounts,
     propertyTypeCounts,
     nights,

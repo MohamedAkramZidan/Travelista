@@ -1,124 +1,95 @@
+import { ApiError, api } from "../../../lib/http";
+import {
+  clearStoredSession,
+  getStoredSession as getStoredSessionImpl,
+  saveStoredSession,
+} from "../../../lib/session";
 import type {
-  AuthProvider,
   AuthSession,
   LoginRequest,
   SignupRequest,
   SocialProvider,
 } from "../types/auth.types";
 
-const SESSION_STORAGE_KEY = "travelista.auth.session";
+interface BackendSession {
+  user: AuthSession["user"];
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: string;
+  provider: string;
+}
 
-function createMockSession(
-  email: string,
-  fullName: string,
-  provider: AuthProvider
-): AuthSession {
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-
+function toSession(payload: BackendSession): AuthSession {
   return {
-    user: {
-      id: "00000000-0000-4000-8000-000000000001",
-      full_name: fullName,
-      email: email.trim().toLowerCase(),
-      email_verified_at: now.toISOString(),
-      created_at: now.toISOString(),
-      updated_at: now.toISOString(),
-    },
-    accessToken: `mock-token-${Date.now()}`,
-    expiresAt: expiresAt.toISOString(),
-    provider,
+    user: payload.user,
+    accessToken: payload.accessToken,
+    refreshToken: payload.refreshToken,
+    expiresAt: payload.expiresAt,
+    provider: "email",
   };
 }
 
-function persistSession(session: AuthSession, rememberMe: boolean): void {
-  const serialized = JSON.stringify(session);
-  if (rememberMe) {
-    localStorage.setItem(SESSION_STORAGE_KEY, serialized);
-    sessionStorage.removeItem(SESSION_STORAGE_KEY);
-  } else {
-    sessionStorage.setItem(SESSION_STORAGE_KEY, serialized);
-    localStorage.removeItem(SESSION_STORAGE_KEY);
-  }
-}
-
-function deriveNameFromEmail(email: string): string {
-  const localPart = email.split("@")[0]?.trim();
-  if (!localPart) return "Traveler";
-  return localPart
-    .split(/[._-]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-export async function loginWithEmail(
-  request: LoginRequest
-): Promise<AuthSession> {
-  await delay(450);
-
-  const normalizedEmail = request.email.trim().toLowerCase();
-  if (!normalizedEmail || !request.password) {
-    throw new Error("Please enter both your email address and password.");
-  }
-
-  const session = createMockSession(
-    normalizedEmail,
-    deriveNameFromEmail(normalizedEmail),
-    "email"
+export async function loginWithEmail(request: LoginRequest): Promise<AuthSession> {
+  const result = await api.post<BackendSession>(
+    "/api/v1/auth/login",
+    {
+      email: request.email.trim(),
+      password: request.password,
+      rememberMe: request.rememberMe,
+    },
+    { auth: false }
   );
-  persistSession(session, request.rememberMe);
+  const session = toSession(result.data);
+  saveStoredSession(session, request.rememberMe);
   return session;
 }
 
-export async function signupWithEmail(
-  request: SignupRequest
-): Promise<AuthSession> {
-  await delay(450);
-
-  const normalizedEmail = request.email.trim().toLowerCase();
-  const normalizedName = request.full_name.trim();
-  if (!normalizedName || !normalizedEmail || !request.password) {
-    throw new Error("Please complete all required fields to sign up.");
-  }
-
-  const session = createMockSession(normalizedEmail, normalizedName, "email");
-  persistSession(session, true);
+export async function signupWithEmail(request: SignupRequest): Promise<AuthSession> {
+  const result = await api.post<BackendSession>(
+    "/api/v1/auth/register",
+    {
+      email: request.email.trim(),
+      password: request.password,
+      full_name: request.full_name,
+    },
+    { auth: false }
+  );
+  const session = toSession(result.data);
+  saveStoredSession(session, true);
   return session;
 }
 
-export async function loginWithSocial(
-  provider: SocialProvider
-): Promise<AuthSession> {
-  await delay(450);
+// Social sign-in needs identity brokering configured in Keycloak; the backend
+// does not accept it yet, so no fake session is created.
+export async function loginWithSocial(provider: SocialProvider): Promise<AuthSession> {
+  throw new ApiError(
+    501,
+    "social_not_configured",
+    `${provider === "google" ? "Google" : "Apple"} sign-in is not configured on this deployment. Use your email and password.`
+  );
+}
 
-  const label = provider === "google" ? "Google Traveler" : "Apple Traveler";
-  const email =
-    provider === "google" ? "traveler@gmail.com" : "traveler@icloud.com";
-
-  const session = createMockSession(email, label, provider);
-  persistSession(session, true);
-  return session;
+export async function requestPasswordReset(email: string): Promise<string> {
+  const result = await api.post<null>(
+    "/api/v1/auth/reset-password",
+    { email: email.trim() },
+    { auth: false }
+  );
+  return result.message;
 }
 
 export function getStoredSession(): AuthSession | null {
-  const raw =
-    localStorage.getItem(SESSION_STORAGE_KEY) ??
-    sessionStorage.getItem(SESSION_STORAGE_KEY);
-  if (!raw) return null;
-
-  try {
-    return JSON.parse(raw) as AuthSession;
-  } catch {
-    return null;
-  }
+  return getStoredSessionImpl();
 }
 
 export function logout(): void {
-  localStorage.removeItem(SESSION_STORAGE_KEY);
-  sessionStorage.removeItem(SESSION_STORAGE_KEY);
+  const session = getStoredSessionImpl();
+  if (session?.refreshToken) {
+    void api
+      .post<null>("/api/v1/auth/logout", { refresh_token: session.refreshToken })
+      .catch(() => undefined);
+  }
+  clearStoredSession();
 }
+
+export { ApiError };

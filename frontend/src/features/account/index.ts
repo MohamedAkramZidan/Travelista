@@ -7,13 +7,14 @@ export { useLoginSecurity } from "./hooks/useLoginSecurity";
 export { usePersonalInfo } from "./hooks/usePersonalInfo";
 export { useTravelDocuments } from "./hooks/useTravelDocuments";
 export {
+  addTravelDocument,
+  changePassword,
   computeProfileCompletion,
+  deleteTravelDocument,
   loadPersonalProfile,
   loadSecurityState,
   loadTravelDocuments,
   savePersonalProfile,
-  saveSecurityState,
-  saveTravelDocuments,
 } from "./services/accountService";
 export type {
   AccountOverviewCardsProps,

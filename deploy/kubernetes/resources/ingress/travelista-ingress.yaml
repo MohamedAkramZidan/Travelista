@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: travelista-ingress
+  namespace: travelista
+  labels:
+    app.kubernetes.io/name: travelista-frontend
+    app.kubernetes.io/part-of: travelista
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: travelista.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: travelista-frontend
+                port:
+                  number: 80

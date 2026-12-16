@@ -1,0 +1,159 @@
+---
+# Synchronise the Kubernetes Secrets used by the Helm releases from Ansible
+# Vault. The repository root .env is the reference for the shared passwords;
+# the Vault files mirror it and are the only input of this role.
+#
+# The role never deletes anything, never touches PVCs, and refuses to overwrite
+# an existing Secret with different values unless k8s_secrets_allow_password_change
+# is set, because those passwords are already in use by the running pods.
+- name: Require the Vault-backed passwords
+  ansible.builtin.assert:
+    that:
+      - postgres_admin_password | default('') | length > 0
+      - keycloak_db_password | default('') | length > 0
+      - keycloak_admin_password | default('') | length > 0
+    fail_msg: >-
+      Missing Vault values. postgres_admin_password and keycloak_db_password
+      come from ansible/vault/database.yml; keycloak_admin_password comes from
+      ansible/vault/keycloak.yml. Run the playbook with --ask-vault-pass or
+      --vault-password-file.
+    quiet: true
+  no_log: true
+
+- name: Build the Secret manifests
+  ansible.builtin.set_fact:
+    k8s_secrets_manifests:
+      - apiVersion: v1
+        kind: Secret
+        metadata:
+          name: "{{ k8s_secrets_postgres_name }}"
+          namespace: "{{ k8s_secrets_namespace }}"
+          labels: "{{ k8s_secrets_labels }}"
+        type: Opaque
+        # dict([...]) is used instead of templated keys: Ansible keeps a
+        # templated dict key as the literal "{{ var }}" string.
+        data: >-
+          {{ dict([[k8s_secrets_postgres_admin_key, postgres_admin_password | b64encode],
+                   [k8s_secrets_postgres_user_key, keycloak_db_password | b64encode]]) }}
+      - apiVersion: v1
+        kind: Secret
+        metadata:
+          name: "{{ k8s_secrets_keycloak_admin_name }}"
+          namespace: "{{ k8s_secrets_namespace }}"
+          labels: "{{ k8s_secrets_labels }}"
+        type: Opaque
+        data: >-
+          {{ dict([[k8s_secrets_keycloak_admin_key, keycloak_admin_password | b64encode]]) }}
+  no_log: true
+
+- name: Read the existing Secrets
+  ansible.builtin.command:
+    argv:
+      - "{{ k8s_secrets_kubectl }}"
+      - get
+      - secret
+      - "{{ item.metadata.name }}"
+      - --namespace
+      - "{{ k8s_secrets_namespace }}"
+      - --output
+      - json
+  loop: "{{ k8s_secrets_manifests }}"
+  loop_control:
+    label: "{{ item.metadata.name }}"
+  register: k8s_secrets_existing
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Record the stored values
+  ansible.builtin.set_fact:
+    k8s_secrets_stored: >-
+      {{ k8s_secrets_stored | default({}) | combine({
+           item.item.metadata.name: (item.stdout | from_json).data | default({}) }) }}
+  loop: "{{ k8s_secrets_existing.results }}"
+  loop_control:
+    label: "{{ item.item.metadata.name }}"
+  when: item.rc == 0
+  no_log: true
+
+- name: Find Secrets whose stored values differ from Vault
+  ansible.builtin.set_fact:
+    k8s_secrets_drift: >-
+      {{ (k8s_secrets_drift | default([])) + [item.metadata.name] }}
+  loop: "{{ k8s_secrets_manifests }}"
+  loop_control:
+    label: "{{ item.metadata.name }}"
+  when:
+    - item.metadata.name in (k8s_secrets_stored | default({}))
+    - (k8s_secrets_stored | default({}))[item.metadata.name] != item.data
+  no_log: true
+
+- name: Refuse to rotate a password that is already in use
+  ansible.builtin.fail:
+    msg: >-
+      These Secrets already exist with values that differ from Vault:
+      {{ k8s_secrets_drift | join(', ') }}.
+      The running PostgreSQL/Keycloak pods still use the stored passwords, so
+      updating the Secrets would break authentication. No change was made.
+      If the Vault values are correct, re-run deliberately with:
+        -e k8s_secrets_allow_password_change=true
+  when:
+    - k8s_secrets_drift | default([]) | length > 0
+    - not (k8s_secrets_allow_password_change | bool)
+
+- name: Create or update the Kubernetes Secrets
+  ansible.builtin.command:
+    argv:
+      - "{{ k8s_secrets_kubectl }}"
+      - apply
+      - --filename
+      - "-"
+    stdin: "{{ item | to_nice_yaml(sort_keys=False) }}"
+  loop: "{{ k8s_secrets_manifests }}"
+  loop_control:
+    label: "{{ item.metadata.name }}"
+  when: >-
+    item.metadata.name not in (k8s_secrets_stored | default({}))
+    or (k8s_secrets_stored | default({}))[item.metadata.name] != item.data
+  changed_when: true
+  no_log: true
+
+- name: Read the Secrets back
+  ansible.builtin.command:
+    argv:
+      - "{{ k8s_secrets_kubectl }}"
+      - get
+      - secret
+      - "{{ item.metadata.name }}"
+      - --namespace
+      - "{{ k8s_secrets_namespace }}"
+      - --output
+      - json
+  loop: "{{ k8s_secrets_manifests }}"
+  loop_control:
+    label: "{{ item.metadata.name }}"
+  register: k8s_secrets_verification
+  changed_when: false
+  no_log: true
+
+# The comparison happens on the base64 payloads: no password is ever rendered,
+# logged, or printed.
+- name: Confirm that every stored value matches Vault
+  ansible.builtin.assert:
+    that:
+      - (item.stdout | from_json).data | default({}) | dict2items | sort(attribute='key')
+        == item.item.data | dict2items | sort(attribute='key')
+    fail_msg: >-
+      Secret {{ item.item.metadata.name }} in namespace
+      {{ k8s_secrets_namespace }} does not match the Vault values.
+    quiet: true
+  loop: "{{ k8s_secrets_verification.results }}"
+  loop_control:
+    label: "{{ item.item.metadata.name }}"
+  no_log: true
+
+- name: Report the synchronization
+  ansible.builtin.debug:
+    msg: >-
+      {{ k8s_secrets_verification.results | map(attribute='item.metadata.name') | list }}
+      in namespace {{ k8s_secrets_namespace }} match the Vault values.

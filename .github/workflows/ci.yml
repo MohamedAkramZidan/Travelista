@@ -1,4 +1,4 @@
-name: Travelsta CI
+name: Travelista CI
 
 on:
   push:
@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: travelsta-ci-${{ github.ref }}
-  cancel-in-progress: false
+  group: travelista-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   frontend-lint:
@@ -27,8 +27,7 @@ jobs:
       startsWith(github.head_ref, 'front-end/')
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

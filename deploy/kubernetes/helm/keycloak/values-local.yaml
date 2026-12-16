@@ -1,0 +1,79 @@
+fullnameOverride: keycloak
+replicaCount: 1
+
+auth:
+  adminUser: admin
+  existingSecret: keycloak-admin-secret
+  passwordSecretKey: admin-password
+
+postgresql:
+  enabled: false
+
+externalDatabase:
+  host: postgresql.infra.svc.cluster.local
+  port: 5432
+  user: keycloak
+  database: keycloak
+  schema: public
+  existingSecret: postgresql-secret
+  existingSecretPasswordKey: password
+
+ingress:
+  enabled: true
+  ingressClassName: traefik
+  hostname: keycloak.local
+  pathType: Prefix
+  tls: false
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+startupProbe:
+  enabled: true
+  initialDelaySeconds: 30
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 60
+
+readinessProbe:
+  enabled: true
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+livenessProbe:
+  enabled: true
+  initialDelaySeconds: 120
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+networkPolicy:
+  enabled: true
+  allowExternal: false
+  # kindnet in this Minikube cluster blocks DNS/PostgreSQL when egress is
+  # restricted to port-only rules; keep ingress restricted to Traefik + API.
+  allowExternalEgress: true
+  addExternalClientAccess: false
+  ingressNSMatchLabels:
+    kubernetes.io/metadata.name: traefik
+  ingressNSPodMatchLabels:
+    app.kubernetes.io/name: traefik
+  extraIngress:
+    # The API in namespace travelista validates tokens and manages users
+    # through the in-cluster Keycloak Service.
+    - ports:
+        - port: 8080
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: travelista
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: travelista-api

@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: travelista-api
+  namespace: travelista
+  labels:
+    app.kubernetes.io/name: travelista-api
+    app.kubernetes.io/part-of: travelista
+# Non-secret settings only. Sensitive values come from the existing Secret
+# `travelista-backend-secret` (keys are the environment variable names).
+data:
+  ENVIRONMENT: "kubernetes"
+  LOG_LEVEL: "INFO"
+  API_PORT: "8080"
+  SERVER_READ_TIMEOUT: "15s"
+  SERVER_WRITE_TIMEOUT: "15s"
+  SERVER_IDLE_TIMEOUT: "60s"
+  SHUTDOWN_TIMEOUT: "10s"
+  CORS_ALLOWED_ORIGINS: "http://travelista.local"
+  RATE_LIMIT_AUTH_PER_MINUTE: "20"
+
+  DATABASE_CONNECT_TIMEOUT: "10s"
+  DATABASE_POOL_MAX_CONNS: "20"
+  DATABASE_POOL_MIN_CONNS: "2"
+  DATABASE_POOL_MAX_CONN_LIFETIME: "30m"
+  DATABASE_POOL_MAX_CONN_IDLE_TIME: "5m"
+  DATABASE_POOL_HEALTH_CHECK_PERIOD: "1m"
+  DATABASE_MAX_RETRIES: "4"
+  DATABASE_RETRY_BASE_DELAY: "20ms"
+  DATABASE_RETRY_MAX_DELAY: "1s"
+
+  KEYCLOAK_URL: "http://keycloak.infra.svc.cluster.local"
+  KEYCLOAK_REALM: "travelista-realm"
+  KEYCLOAK_CLIENT_ID: "travelista-client"
+  KEYCLOAK_AUDIENCE: "travelista-app"
+  KEYCLOAK_ADMIN_MODE: "password"
+  KEYCLOAK_ADMIN_USERNAME: "admin"
+  KEYCLOAK_ADMIN_EMAIL: "admin@travelista.local"
+
+  PAYMENT_PROVIDER: "mock"
+  PAYMENT_CHECKOUT_TTL: "15m"

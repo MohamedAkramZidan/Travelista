@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { loginWithEmail, loginWithSocial } from "../services/authService";
+import {
+  loginWithEmail,
+  loginWithSocial,
+  requestPasswordReset,
+} from "../services/authService";
 import type {
   AuthSession,
   AuthStatus,
@@ -112,10 +116,28 @@ export function useLogin(options?: UseLoginOptions) {
     }
   }
 
-  function handleForgotPassword() {
-    setInfoMessage(
-      "Password reset will be available once the backend auth service is connected."
-    );
+  async function handleForgotPassword() {
+    const email = values.email.trim();
+    if (!EMAIL_PATTERN.test(email)) {
+      setErrors({ email: "Enter your email address to reset the password." });
+      return;
+    }
+    setErrors({});
+    setInfoMessage(null);
+    setStatus("submitting");
+    try {
+      const message = await requestPasswordReset(email);
+      setInfoMessage(message);
+      setStatus("idle");
+    } catch (error) {
+      setErrors({
+        form:
+          error instanceof Error
+            ? error.message
+            : "Unable to request a password reset right now.",
+      });
+      setStatus("error");
+    }
   }
 
   return {
