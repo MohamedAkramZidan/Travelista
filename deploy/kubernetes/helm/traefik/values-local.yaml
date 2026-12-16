@@ -27,7 +27,11 @@ ingressClass:
 
 api:
   dashboard: true
-  insecure: true
+  insecure: false
+
+# The dashboard is routed by the standalone Ingress manifest
+# deploy/kubernetes/resources/ingress/traefik-dashboard.yml. Keep the chart's
+# ingressRoute.dashboard disabled (its default) so there is one source of truth.
 
 ports:
   web:
@@ -44,10 +48,6 @@ ports:
     exposedPort: 8080
     expose:
       default: true
-
-ingressRoute:
-  dashboard:
-    enabled: false
 
 log:
   level: INFO

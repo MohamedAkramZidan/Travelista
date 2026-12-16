@@ -1,6 +1,3 @@
-# Local Minikube values for the Keycloak chart.
-# Keycloak uses the separately deployed PostgreSQL release; the bundled
-# PostgreSQL subchart is disabled.
 fullnameOverride: keycloak
 replicaCount: 1
 
@@ -13,7 +10,7 @@ postgresql:
   enabled: false
 
 externalDatabase:
-  host: postgresql.infra-ns.svc.cluster.local
+  host: postgresql.infra.svc.cluster.local
   port: 5432
   user: keycloak
   database: keycloak
@@ -21,20 +18,12 @@ externalDatabase:
   existingSecret: postgresql-secret
   existingSecretPasswordKey: password
 
-proxyHeaders: xforwarded
-hostnameStrict: false
-production: false
-
 ingress:
   enabled: true
   ingressClassName: traefik
   hostname: keycloak.local
   pathType: Prefix
-  tls: true
-  selfSigned: true
-  annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: websecure
-    traefik.ingress.kubernetes.io/router.tls: "true"
+  tls: false
 
 resources:
   requests:
@@ -74,3 +63,15 @@ networkPolicy:
     kubernetes.io/metadata.name: traefik
   ingressNSPodMatchLabels:
     app.kubernetes.io/name: traefik
+  extraIngress:
+    # The API in namespace travelista validates tokens and manages users
+    # through the in-cluster Keycloak Service.
+    - ports:
+        - port: 8080
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: travelista
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: travelista-api
